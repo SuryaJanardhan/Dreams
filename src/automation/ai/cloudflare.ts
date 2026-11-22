@@ -49,7 +49,20 @@ export class CloudflareAI implements StructuredGenerator, ResearchGenerator {
   }
 
   private cleanJson(text: string): string {
-    return text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+    const trimmed = text.trim();
+    const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed)?.[1];
+    const candidate = (fenced ?? trimmed).trim();
+    try {
+      JSON.parse(candidate);
+      return candidate;
+    } catch {
+      const start = candidate.indexOf("{");
+      const end = candidate.lastIndexOf("}");
+      if (start >= 0 && end > start) {
+        return candidate.slice(start, end + 1);
+      }
+      return candidate;
+    }
   }
 
   async generate<T>(
@@ -57,43 +70,64 @@ export class CloudflareAI implements StructuredGenerator, ResearchGenerator {
     schema: z.ZodType<T>,
     options: { maxCompletionTokens?: number } = {},
   ): Promise<T> {
-    const response = await this.http.json(
-      this.baseUrl,
-      cloudflareResponseSchema,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${this.config.apiToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          messages: [
-            {
-              role: "system",
-              content:
-                "Return only one valid JSON object matching the requested structure. Do not include Markdown fences or commentary.",
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const response = await this.http.json(
+          this.baseUrl,
+          cloudflareResponseSchema,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${this.config.apiToken}`,
+              "Content-Type": "application/json",
             },
-            { role: "user", content: prompt },
-          ],
-          response_format: { type: "json_object" },
-          max_tokens: options.maxCompletionTokens ?? 1500,
-        }),
-        timeout: 180000,
-      },
-    );
+            body: JSON.stringify({
+              messages: [
+                {
+                  role: "system",
+                  content:
+                    "Return only one valid JSON object matching the requested structure. Do not include Markdown fences or commentary.",
+                },
+                { role: "user", content: prompt },
+              ],
+              response_format: { type: "json_object" },
+              max_tokens: options.maxCompletionTokens ?? 4096,
+            }),
+            timeout: 180000,
+          },
+        );
 
-    if (!response.success) {
-      throw new Error(
-        `Cloudflare AI error: ${response.errors.map((e) => e.message).join("; ")}`,
-      );
+        if (!response.success) {
+          throw new Error(
+            `Cloudflare AI error: ${response.errors.map((e) => e.message).join("; ")}`,
+          );
+        }
+
+        const content =
+          response.result?.choices?.[0]?.message.content ??
+          response.result?.response ??
+          "";
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(this.cleanJson(content));
+        } catch (jsonErr) {
+          console.error("[cloudflare ai] JSON parse failure. Raw preview:", content.slice(0, 300));
+          throw jsonErr;
+        }
+        return schema.parse(parsed);
+      } catch (error) {
+        lastError = error;
+        console.warn(`[cloudflare ai] attempt ${attempt + 1} failed: ${error instanceof Error ? error.message : String(error)}`);
+        if (attempt < 2) {
+          await new Promise((resolveWait) =>
+            setTimeout(resolveWait, 3000 * (attempt + 1)),
+          );
+          continue;
+        }
+      }
     }
-
-    const content =
-      response.result?.choices?.[0]?.message.content ??
-      response.result?.response ??
-      "";
-    const value = JSON.parse(this.cleanJson(content));
-    return schema.parse(value);
+    throw lastError;
   }
 
   async vision<T>(
@@ -103,54 +137,75 @@ export class CloudflareAI implements StructuredGenerator, ResearchGenerator {
     schema: z.ZodType<T>,
   ): Promise<T> {
     const imageBase64 = (await readFile(imagePath)).toString("base64");
-    const response = await this.http.json(
-      this.baseUrl,
-      cloudflareResponseSchema,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${this.config.apiToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          messages: [
-            {
-              role: "system",
-              content:
-                "Inspect the attached image and return only one valid JSON object matching the requested structure.",
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const response = await this.http.json(
+          this.baseUrl,
+          cloudflareResponseSchema,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${this.config.apiToken}`,
+              "Content-Type": "application/json",
             },
-            {
-              role: "user",
-              content: [
-                { type: "text", text: prompt },
+            body: JSON.stringify({
+              messages: [
                 {
-                  type: "image_url",
-                  image_url: {
-                    url: `data:${mimeType};base64,${imageBase64}`,
-                  },
+                  role: "system",
+                  content:
+                    "Inspect the attached image and return only one valid JSON object matching the requested structure.",
+                },
+                {
+                  role: "user",
+                  content: [
+                    { type: "text", text: prompt },
+                    {
+                      type: "image_url",
+                      image_url: {
+                        url: `data:${mimeType};base64,${imageBase64}`,
+                      },
+                    },
+                  ],
                 },
               ],
-            },
-          ],
-          response_format: { type: "json_object" },
-          max_tokens: 1500,
-        }),
-        timeout: 180000,
-      },
-    );
+              response_format: { type: "json_object" },
+              max_tokens: 2048,
+            }),
+            timeout: 180000,
+          },
+        );
 
-    if (!response.success) {
-      throw new Error(
-        `Cloudflare AI vision error: ${response.errors.map((e) => e.message).join("; ")}`,
-      );
+        if (!response.success) {
+          throw new Error(
+            `Cloudflare AI vision error: ${response.errors.map((e) => e.message).join("; ")}`,
+          );
+        }
+
+        const content =
+          response.result?.choices?.[0]?.message.content ??
+          response.result?.response ??
+          "";
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(this.cleanJson(content));
+        } catch (jsonErr) {
+          console.error("[cloudflare ai] JSON parse failure. Raw preview:", content.slice(0, 300));
+          throw jsonErr;
+        }
+        return schema.parse(parsed);
+      } catch (error) {
+        lastError = error;
+        console.warn(`[cloudflare ai] attempt ${attempt + 1} failed: ${error instanceof Error ? error.message : String(error)}`);
+        if (attempt < 2) {
+          await new Promise((resolveWait) =>
+            setTimeout(resolveWait, 3000 * (attempt + 1)),
+          );
+          continue;
+        }
+      }
     }
-
-    const content =
-      response.result?.choices?.[0]?.message.content ??
-      response.result?.response ??
-      "";
-    const value = JSON.parse(this.cleanJson(content));
-    return schema.parse(value);
+    throw lastError;
   }
 
   async grounded<T>(

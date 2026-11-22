@@ -197,6 +197,13 @@ const identifierSchema = z
 export function normalizeGeneratedPlan(value: unknown): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   const plan = structuredClone(value) as Record<string, unknown>;
+  if (typeof plan.type === "string") {
+    const t = plan.type.toLowerCase();
+    if (t.includes("comparison")) plan.type = "comparison";
+    else if (t.includes("interview")) plan.type = "interview";
+    else if (t.includes("scenario")) plan.type = "scenario";
+    else plan.type = "question";
+  }
   if (!plan.copies || typeof plan.copies !== "object" || Array.isArray(plan.copies))
     plan.copies = {};
   if (plan.copies && typeof plan.copies === "object" && !Array.isArray(plan.copies)) {
@@ -215,12 +222,84 @@ export function normalizeGeneratedPlan(value: unknown): unknown {
               ? plan.title.slice(0, 100)
               : "Technical explainer",
         description:
-          typeof seed?.description === "string"
-            ? seed.description.slice(0, 2000)
-            : typeof plan.narration === "string"
-              ? plan.narration.slice(0, 2000)
-              : "A concise technical explainer.",
+          typeof current === "string"
+            ? current.slice(0, 2000)
+            : typeof seed?.description === "string"
+              ? seed.description.slice(0, 2000)
+              : typeof plan.narration === "string"
+                ? plan.narration.slice(0, 2000)
+                : "A concise technical explainer.",
       };
+    }
+  }
+  if (Array.isArray(plan.beats)) {
+    plan.beats = plan.beats.map((beat, index) => {
+      if (typeof beat === "string") {
+        return {
+          id: `beat-${index + 1}`,
+          text: beat,
+          purpose: `Causal step ${index + 1}`,
+        };
+      }
+      if (beat && typeof beat === "object" && !Array.isArray(beat)) {
+        const b = beat as Record<string, unknown>;
+        return {
+          id:
+            typeof b.id === "string" && b.id.trim()
+              ? safeIdentifier(b.id)
+              : `beat-${index + 1}`,
+          text:
+            typeof b.text === "string" && b.text.trim()
+              ? b.text.trim()
+              : typeof b.purpose === "string" && b.purpose.trim()
+                ? b.purpose.trim()
+                : `Step ${index + 1}`,
+          purpose:
+            typeof b.purpose === "string" && b.purpose.trim()
+              ? b.purpose.trim()
+              : `Causal step ${index + 1}`,
+        };
+      }
+      return beat;
+    });
+
+    if (
+      typeof plan.narration === "string" &&
+      plan.narration.trim() &&
+      normalize(
+        (plan.beats as Array<{ text?: string }>)
+          .map((b) => b?.text ?? "")
+          .join(" "),
+      ) !== normalize(plan.narration)
+    ) {
+      const sentences =
+        plan.narration.match(/[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$/g) || [
+          plan.narration,
+        ];
+      const existingBeats = plan.beats as Array<Record<string, unknown>>;
+      const count = Math.min(
+        8,
+        Math.max(3, Math.min(sentences.length, existingBeats.length)),
+      );
+      const perBeat = Math.ceil(sentences.length / count);
+      plan.beats = Array.from({ length: count }, (_, i) => {
+        const slice = sentences
+          .slice(i * perBeat, (i + 1) * perBeat)
+          .join("")
+          .trim();
+        const existing = existingBeats[i];
+        const purpose =
+          existing &&
+          typeof existing.purpose === "string" &&
+          existing.purpose.length >= 5
+            ? existing.purpose
+            : `Advance step ${i + 1}`;
+        return {
+          id: `beat-${i + 1}`,
+          text: slice || sentences[sentences.length - 1]?.trim() || "Step",
+          purpose,
+        };
+      }).filter((b) => b.text.length > 0);
     }
   }
   if (!Array.isArray(plan.beats) || plan.beats.length <= 8) return plan;

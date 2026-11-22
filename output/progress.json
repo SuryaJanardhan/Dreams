@@ -1,0 +1,54 @@
+{
+  "jobId": "32bf6c03-c1ca-4bce-8ea9-262f55f2dde3",
+  "task": {
+    "id": "local-fixture-task",
+    "row": 2,
+    "idea": "JWT authentication vs server-side sessions",
+    "description": "Compare state, revocation, scaling, and tradeoffs for backend engineers.",
+    "narration": "",
+    "type": "comparison",
+    "audience": "Backend engineers and interview candidates",
+    "sourceUrls": []
+  },
+  "status": "Processing",
+  "stage": "content",
+  "lastCompleted": "research",
+  "startedAt": "2026-11-22T09:07:14.042Z",
+  "updatedAt": "2026-11-22T09:08:21.678Z",
+  "publications": [
+    {
+      "platform": "youtube",
+      "state": "NotAttempted",
+      "detail": "Publishing has not started"
+    },
+    {
+      "platform": "instagram",
+      "state": "NotAttempted",
+      "detail": "Publishing has not started"
+    },
+    {
+      "platform": "facebook",
+      "state": "NotAttempted",
+      "detail": "Publishing has not started"
+    }
+  ],
+  "remarks": "",
+  "cleanup": [],
+  "grades": {},
+  "metrics": {
+    "orchestrator.peakRssMb": 517,
+    "research.seconds": 67.62
+  },
+  "journal": {
+    "staging": null,
+    "operations": []
+  },
+  "fixtureMetadata": {
+    "voiceSource": "fixture-voice",
+    "captionSource": "fixture-captions",
+    "aiFallback": false,
+    "visualReview": "bypassed-fixture-mode",
+    "productionReady": false
+  },
+  "sources": []
+}

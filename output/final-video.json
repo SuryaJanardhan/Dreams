@@ -1,0 +1,22 @@
+{
+  "path": "/home/surya/Desktop/Dreams/.automation-runs/70fda586-b146-41bc-8a07-d754e32cb4f2/final.mp4",
+  "duration": 47.933333,
+  "width": 1080,
+  "height": 1920,
+  "fps": 60,
+  "grade": 92,
+  "checks": {
+    "sampledStates": 17,
+    "changingScenes": 7,
+    "integratedLufs": -17.02,
+    "truePeakDb": -2.29,
+    "loudnessRange": 1.1
+  },
+  "fixtureMetadata": {
+    "voiceSource": "fixture-voice",
+    "captionSource": "fixture-captions",
+    "aiFallback": false,
+    "visualReview": "bypassed-fixture-mode",
+    "productionReady": false
+  }
+}

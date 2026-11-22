@@ -25,7 +25,7 @@ import { createVoice, validateNarrationDuration } from "./voice/index.js";
 import { assertAudio } from "./operations/media.js";
 import { createCaptions } from "./captions/index.js";
 import { renderVideo } from "./rendering/index.js";
-import { createVisualQuality, VisualQualityError } from "./quality/index.js";
+import { createVisualQuality, validateDeterministicQuality, VisualQualityError } from "./quality/index.js";
 import { ApprovalStore } from "./approval/store.js";
 import { runWorkflow } from "./workflow/index.js";
 import { message } from "./domain.js";
@@ -44,6 +44,7 @@ function localFixtureSheets(root: string) {
     sourceUrls: [],
   };
   const save = async (progress: Progress) => {
+    console.log(`[local pipeline] stage: ${progress.stage} | status: ${progress.status}`);
     progress.fixtureMetadata = {
       voiceSource: "fixture-voice",
       captionSource: "fixture-captions",
@@ -311,7 +312,7 @@ export async function main() {
       },
       http,
     );
-    const groq = process.env.LOCAL_AI_FALLBACK === "true" || localMode
+    const groq = process.env.LOCAL_AI_FALLBACK === "true"
       ? new LocalFallbackGenerator(provider, config.root, signal)
       : provider;
     const notifier = createNotifier(process.env, secrets);
@@ -356,16 +357,28 @@ export async function main() {
         return sheets.pause(redact(reason, secrets));
       },
       workspace: (id) => createWorkspace(config.root, id),
-      research: localMode
+      research: localMode && process.env.USE_MOCK_AI === "true"
         ? async () => localFixtureResearch()
         : createResearch(groq),
-      content: localMode
+      content: localMode && process.env.USE_MOCK_AI === "true"
         ? async (_task, res) => localFixtureContent(res)
         : createContent(groq),
       promotedPrimitives: () => sheets.promotedPrimitives(parsePrimitiveSpec),
-      visualPlan: localMode
+      visualPlan: localMode && process.env.USE_MOCK_AI === "true"
         ? async (_task, plan) => localFixtureVisualPlan(plan)
-        : createVisualPlan(groq),
+        : async (task, plan, primitives) => {
+            const result = await createVisualPlan(groq)(task, plan, primitives);
+            if (localMode) {
+              return {
+                ...result,
+                world: result.world.map((obj) =>
+                  obj.kind === "image" ? { ...obj, kind: "browser" as const } : obj,
+                ),
+                assetIntents: [],
+              };
+            }
+            return result;
+          },
       recordPrimitiveReviews: async (jobId, specs) => {
         await writePrimitiveReviewArtifacts(config.root, jobId, specs);
         const artifactUrl = process.env.GITHUB_RUN_ID
@@ -373,7 +386,9 @@ export async function main() {
           : undefined;
         return sheets.recordPrimitiveReviews(jobId, specs, artifactUrl);
       },
-      assets: createAssets(config, http, groq, groq),
+      assets: localMode
+        ? async () => []
+        : createAssets(config, http, groq, groq),
       voice: localMode
         ? async (plan, workspace) => {
             const path = workspace.file("local-narration.wav");
@@ -429,6 +444,17 @@ export async function main() {
         video,
         workspace,
       ) => {
+        const deterministic = validateDeterministicQuality(
+          video,
+          visualPlan,
+          plan,
+          captions,
+        );
+        if (!deterministic.valid) {
+          throw new Error(
+            `Deterministic quality failed: ${deterministic.errors.join("; ")}`,
+          );
+        }
         if (localMode) {
           await mkdir(localOutputDir, { recursive: true });
           await copyFile(video.path, resolve(localOutputDir, "final.mp4"));
