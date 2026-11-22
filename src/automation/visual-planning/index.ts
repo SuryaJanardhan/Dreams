@@ -152,24 +152,13 @@ export function overlapRatio(first: VisualBox, second: VisualBox) {
 }
 export function resolveOverlaps<T extends { box: VisualBox }>(items: T[]): T[] {
   for (const item of items) {
-    if (item.box.y < 70) item.box.y = 70;
-    if (item.box.y + item.box.height > 1220) {
-      if (item.box.y > 600) {
-        item.box.y = Math.max(70, 1220 - item.box.height);
-      } else {
-        item.box.height = Math.max(60, 1220 - item.box.y);
-      }
-    }
-    if (item.box.x < 30) item.box.x = 30;
-    if (item.box.x + item.box.width > 870) {
-      if (item.box.x > 450) {
-        item.box.x = Math.max(30, 870 - item.box.width);
-      } else {
-        item.box.width = Math.max(80, 870 - item.box.x);
-      }
-    }
+    item.box.width = Math.max(80, Math.min(800, item.box.width));
+    item.box.height = Math.max(60, Math.min(600, item.box.height));
+    item.box.x = Math.max(30, Math.min(870 - item.box.width, item.box.x));
+    item.box.y = Math.max(70, Math.min(1220 - item.box.height, item.box.y));
   }
-  for (let pass = 0; pass < 8; pass++) {
+
+  for (let pass = 0; pass < 14; pass++) {
     let hadOverlap = false;
     for (let first = 0; first < items.length; first++) {
       for (let second = first + 1; second < items.length; second++) {
@@ -177,24 +166,112 @@ export function resolveOverlaps<T extends { box: VisualBox }>(items: T[]): T[] {
         const b = items[second]!;
         if (overlapRatio(a.box, b.box) > 0.08) {
           hadOverlap = true;
-          const newY = a.box.y + a.box.height + 20;
-          if (newY + b.box.height <= 1220) {
-            b.box.y = newY;
-          } else {
-            const newX = a.box.x + a.box.width + 20;
-            if (newX + b.box.width <= 880) {
-              b.box.x = newX;
-              b.box.y = Math.min(1250 - b.box.height, a.box.y);
+          const centerAX = a.box.x + a.box.width / 2;
+          const centerAY = a.box.y + a.box.height / 2;
+          const centerBX = b.box.x + b.box.width / 2;
+          const centerBY = b.box.y + b.box.height / 2;
+          const dx = centerBX - centerAX;
+          const dy = centerBY - centerAY;
+
+          const overlapX =
+            Math.min(a.box.x + a.box.width, b.box.x + b.box.width) -
+            Math.max(a.box.x, b.box.x);
+          const overlapY =
+            Math.min(a.box.y + a.box.height, b.box.y + b.box.height) -
+            Math.max(a.box.y, b.box.y);
+
+          if (overlapY < overlapX && overlapY > 0) {
+            const push = Math.ceil(overlapY / 2) + 12;
+            if (dy >= 0) {
+              b.box.y += push;
+              a.box.y -= push;
             } else {
-              b.box.x = Math.max(20, Math.min(880 - b.box.width, 900 - ((second * 180) % 850)));
-              b.box.y = Math.max(80, Math.min(1200 - b.box.height, 100 + ((second * 180) % 1000)));
+              a.box.y += push;
+              b.box.y -= push;
+            }
+          } else {
+            const push = Math.ceil(overlapX / 2) + 14;
+            if (dx >= 0) {
+              b.box.x += push;
+              a.box.x -= push;
+            } else {
+              a.box.x += push;
+              b.box.x -= push;
             }
           }
+
+          a.box.x = Math.max(30, Math.min(870 - a.box.width, a.box.x));
+          a.box.y = Math.max(70, Math.min(1220 - a.box.height, a.box.y));
+          b.box.x = Math.max(30, Math.min(870 - b.box.width, b.box.x));
+          b.box.y = Math.max(70, Math.min(1220 - b.box.height, b.box.y));
         }
       }
     }
     if (!hadOverlap) break;
   }
+
+  let stillOverlapping = false;
+  for (let first = 0; first < items.length; first++) {
+    for (let second = first + 1; second < items.length; second++) {
+      if (overlapRatio(items[first]!.box, items[second]!.box) > 0.08) {
+        stillOverlapping = true;
+        break;
+      }
+    }
+    if (stillOverlapping) break;
+  }
+
+  if (stillOverlapping && items.length > 1) {
+    const regular: T[] = [];
+    const tables: T[] = [];
+    for (const item of items) {
+      if ((item as Record<string, unknown>).kind === "table") {
+        tables.push(item);
+      } else {
+        regular.push(item);
+      }
+    }
+
+    const left: T[] = [];
+    const right: T[] = [];
+    for (const item of regular) {
+      const centerX = item.box.x + item.box.width / 2;
+      if (centerX < 450) {
+        left.push(item);
+      } else {
+        right.push(item);
+      }
+    }
+
+    if (left.length === 0 && right.length > 1) {
+      left.push(...right.splice(0, Math.ceil(right.length / 2)));
+    } else if (right.length === 0 && left.length > 1) {
+      right.push(...left.splice(0, Math.ceil(left.length / 2)));
+    }
+
+    let leftY = 90;
+    for (const item of left) {
+      item.box.width = Math.min(350, Math.max(220, item.box.width));
+      item.box.x = 60;
+      item.box.y = Math.min(1220 - item.box.height, leftY);
+      leftY += item.box.height + 24;
+    }
+
+    let rightY = 90;
+    for (const item of right) {
+      item.box.width = Math.min(350, Math.max(220, item.box.width));
+      item.box.x = 480;
+      item.box.y = Math.min(1220 - item.box.height, rightY);
+      rightY += item.box.height + 24;
+    }
+
+    for (const tableItem of tables) {
+      tableItem.box.x = 60;
+      tableItem.box.width = 780;
+      tableItem.box.y = 240;
+    }
+  }
+
   return items;
 }
 const primitiveSpecSchema: z.ZodType<PrimitiveSpec> = z
@@ -291,7 +368,24 @@ export function normalizeGeneratedVisualPlan(value: unknown): unknown {
     root.assetIntents = root.assetIntents.slice(0, 2);
   }
   if (Array.isArray(root.proposedPrimitives)) {
-    root.proposedPrimitives = root.proposedPrimitives.slice(0, 2);
+    root.proposedPrimitives = root.proposedPrimitives
+      .slice(0, 2)
+      .map((item) => {
+        if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+        const primitive = { ...(item as Record<string, unknown>) };
+        if (Array.isArray(primitive.shapes)) {
+          primitive.shapes = primitive.shapes.map((shape) => {
+            if (!shape || typeof shape !== "object" || Array.isArray(shape))
+              return shape;
+            const s = { ...(shape as Record<string, unknown>) };
+            if (typeof s.text === "string" && s.text.length > 120) {
+              s.text = s.text.slice(0, 120);
+            }
+            return s;
+          });
+        }
+        return primitive;
+      });
   }
   if (Array.isArray(root.world)) {
     const primitiveIds = new Set(

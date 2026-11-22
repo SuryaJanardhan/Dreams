@@ -256,7 +256,9 @@ export function normalizeGeneratedPlan(value: unknown): unknown {
                 : `Step ${index + 1}`,
           purpose:
             typeof b.purpose === "string" && b.purpose.trim()
-              ? b.purpose.trim()
+              ? (b.purpose.trim().length >= 5
+                  ? b.purpose.trim()
+                  : `Show ${b.purpose.trim()}`)
               : `Causal step ${index + 1}`,
         };
       }
