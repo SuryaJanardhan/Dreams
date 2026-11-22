@@ -232,38 +232,34 @@ export function resolveOverlaps<T extends { box: VisualBox }>(items: T[]): T[] {
       }
     }
 
+    regular.sort((a, b) => (a.box.y * 1000 + a.box.x) - (b.box.y * 1000 + b.box.x));
+
     const left: T[] = [];
     const right: T[] = [];
     for (const item of regular) {
-      const centerX = item.box.x + item.box.width / 2;
-      if (centerX < 450) {
+      if (left.length <= right.length) {
         left.push(item);
       } else {
         right.push(item);
       }
     }
 
-    if (left.length === 0 && right.length > 1) {
-      left.push(...right.splice(0, Math.ceil(right.length / 2)));
-    } else if (right.length === 0 && left.length > 1) {
-      right.push(...left.splice(0, Math.ceil(left.length / 2)));
-    }
+    const layoutColumn = (colItems: T[], colX: number) => {
+      const count = colItems.length;
+      if (count === 0) return;
+      const gap = 24;
+      const availableHeight = 1120 - 90;
+      const maxItemH = Math.max(90, Math.floor((availableHeight - (count - 1) * gap) / count));
+      colItems.forEach((item, index) => {
+        item.box.width = 360;
+        item.box.height = Math.min(item.box.height, maxItemH);
+        item.box.x = colX;
+        item.box.y = 90 + index * (maxItemH + gap);
+      });
+    };
 
-    let leftY = 90;
-    for (const item of left) {
-      item.box.width = Math.min(350, Math.max(220, item.box.width));
-      item.box.x = 60;
-      item.box.y = Math.min(1220 - item.box.height, leftY);
-      leftY += item.box.height + 24;
-    }
-
-    let rightY = 90;
-    for (const item of right) {
-      item.box.width = Math.min(350, Math.max(220, item.box.width));
-      item.box.x = 480;
-      item.box.y = Math.min(1220 - item.box.height, rightY);
-      rightY += item.box.height + 24;
-    }
+    layoutColumn(left, 60);
+    layoutColumn(right, 480);
 
     for (const tableItem of tables) {
       tableItem.box.x = 60;
