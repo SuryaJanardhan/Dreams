@@ -314,7 +314,7 @@ export async function main() {
       },
       http,
     );
-    const groq = process.env.LOCAL_AI_FALLBACK === "true"
+    const groq = process.env.LOCAL_AI_FALLBACK === "true" || localMode
       ? new LocalFallbackGenerator(provider, config.root, signal)
       : provider;
     const notifier = createNotifier(process.env, secrets);

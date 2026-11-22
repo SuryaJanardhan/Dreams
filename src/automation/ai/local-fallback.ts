@@ -10,6 +10,27 @@ import type { ResearchGenerator, StructuredGenerator } from "./index.js";
  * A failed provider call writes a prompt request and waits for a JSON response
  * produced by the supervising agent, then validates that response normally.
  */
+
+
+async function callGeminiStructured(prompt: string, apiKey: string): Promise<string> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { responseMimeType: "application/json" },
+    }),
+  });
+  if (!response.ok) {
+    throw new Error(`Gemini API error: ${response.status} ${response.statusText}`);
+  }
+  const data = await response.json();
+  const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawText) throw new Error("Gemini returned empty response");
+  return rawText;
+}
+
 export class LocalFallbackGenerator implements StructuredGenerator, ResearchGenerator {
   constructor(
     private readonly primary: StructuredGenerator & ResearchGenerator,
@@ -78,9 +99,23 @@ export class LocalFallbackGenerator implements StructuredGenerator, ResearchGene
     }
   }
 
+
+
   async generate<T>(prompt: string, schema: z.ZodType<T>, options?: { maxCompletionTokens?: number }): Promise<T> {
     try { return await this.primary.generate(prompt, schema, options); }
-    catch (error) { return this.fallback("generate", { prompt, error: String(error) }, schema); }
+    catch (error) {
+      const apiKey = process.env.GEMINI_API_KEY_FOR_VISUALS || process.env.GEMINI_API_KEY;
+      if (apiKey) {
+        try {
+          const text = await callGeminiStructured(prompt, apiKey);
+          const parsed = JSON.parse(text);
+          return schema.parse(parsed);
+        } catch (geminiError) {
+          console.warn("[ai fallback] Gemini fallback failed:", geminiError);
+        }
+      }
+      return this.fallback("generate", { prompt, error: String(error) }, schema);
+    }
   }
 
   async vision<T>(prompt: string, imagePath: string, mimeType: "image/jpeg" | "image/png", schema: z.ZodType<T>): Promise<T> {
@@ -90,6 +125,18 @@ export class LocalFallbackGenerator implements StructuredGenerator, ResearchGene
 
   async grounded<T>(prompt: string, schema: z.ZodType<T>): Promise<{ value: T; sources: ResearchPacket["sources"] }> {
     try { return await this.primary.grounded(prompt, schema); }
-    catch (error) { return { value: await this.fallback("grounded", { prompt, error: String(error) }, schema), sources: [] }; }
+    catch (error) {
+      const apiKey = process.env.GEMINI_API_KEY_FOR_VISUALS || process.env.GEMINI_API_KEY;
+      if (apiKey) {
+        try {
+          const text = await callGeminiStructured(prompt, apiKey);
+          const parsed = JSON.parse(text);
+          return { value: schema.parse(parsed), sources: [] };
+        } catch (geminiError) {
+          console.warn("[ai fallback] Gemini grounded fallback failed:", geminiError);
+        }
+      }
+      return { value: await this.fallback("grounded", { prompt, error: String(error) }, schema), sources: [] };
+    }
   }
 }
