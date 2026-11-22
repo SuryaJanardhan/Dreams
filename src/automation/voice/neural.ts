@@ -1,3 +1,4 @@
+import { rename } from "node:fs/promises";
 import { command, assertAudio } from "../operations/media.js";
 
 export interface NeuralVoiceOptions {
@@ -13,7 +14,7 @@ export async function synthesizeNeuralAudio(
   options: NeuralVoiceOptions = {},
 ): Promise<{ duration: number; sampleRate: number }> {
   const voice = options.voice || process.env.TTS_VOICE || "en-IN-PrabhatNeural";
-  const rate = options.rate || process.env.TTS_RATE || "+0%";
+  const rate = options.rate || process.env.TTS_RATE || "+16%";
   const sampleRate = options.sampleRate || 24000;
   const tempRaw = outputPath.replace(/\.[^.]+$/, "-raw.mp3");
 
@@ -38,5 +39,43 @@ export async function synthesizeNeuralAudio(
     signal,
   );
 
-  return assertAudio(outputPath, signal);
+  let audioInfo = await assertAudio(outputPath, signal);
+
+  if (audioInfo.duration > 62) {
+    const tempo = Math.min(1.4, Math.max(1.05, audioInfo.duration / 56));
+    const tempAdjusted = outputPath.replace(/\.[^.]+$/, "-adjusted.wav");
+    await command(
+      "ffmpeg",
+      [
+        "-y",
+        "-i",
+        outputPath,
+        "-filter:a",
+        `atempo=${tempo.toFixed(3)}`,
+        tempAdjusted,
+      ],
+      signal,
+    );
+    await rename(tempAdjusted, outputPath);
+    audioInfo = await assertAudio(outputPath, signal);
+  } else if (audioInfo.duration < 36) {
+    const tempo = Math.max(0.75, Math.min(0.95, audioInfo.duration / 42));
+    const tempAdjusted = outputPath.replace(/\.[^.]+$/, "-adjusted.wav");
+    await command(
+      "ffmpeg",
+      [
+        "-y",
+        "-i",
+        outputPath,
+        "-filter:a",
+        `atempo=${tempo.toFixed(3)}`,
+        tempAdjusted,
+      ],
+      signal,
+    );
+    await rename(tempAdjusted, outputPath);
+    audioInfo = await assertAudio(outputPath, signal);
+  }
+
+  return audioInfo;
 }
