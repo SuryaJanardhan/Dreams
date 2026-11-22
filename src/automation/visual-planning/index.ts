@@ -796,9 +796,34 @@ export function completeVisualPlanActions(
     if (objectIds.length === 0) {
       if (availableAtCam.size > 0) {
         objectIds = [[...availableAtCam][0]!];
-      } else if (firstObject) {
-        objectIds = [firstObject];
       } else {
+        const introAction = expanded.find(
+          (a) =>
+            a.beatId === cam.beatId &&
+            introducing.has(a.action) &&
+            cam.objectIds.some((id) => a.objectIds.includes(id)),
+        );
+        if (introAction) {
+          const validIds = cam.objectIds.filter((id) =>
+            introAction.objectIds.includes(id),
+          );
+          if (validIds.length > 0) {
+            return [{ ...cam, beatId: beat.id, anchor: introAction.anchor, objectIds: validIds }];
+          }
+        }
+        const anyIntroAction = expanded.find(
+          (a) => a.beatId === cam.beatId && introducing.has(a.action),
+        );
+        if (anyIntroAction && anyIntroAction.objectIds.length > 0) {
+          return [
+            {
+              ...cam,
+              beatId: beat.id,
+              anchor: anyIntroAction.anchor,
+              objectIds: [anyIntroAction.objectIds[0]!],
+            },
+          ];
+        }
         return [];
       }
     }
