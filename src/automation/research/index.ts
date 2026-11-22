@@ -4,7 +4,12 @@ import { twice } from "../operations/http.js";
 import type { ResearchGenerator } from "../ai/index.js";
 
 const researchSchema = z.object({
-  summary: z.string().min(40).max(5000),
+  summary: z.preprocess((val) => {
+    if (typeof val === "object" && val !== null) {
+      return Object.values(val).map(String).join(" ");
+    }
+    return val;
+  }, z.string().min(40).max(5000)),
 });
 
 function uniqueSources(

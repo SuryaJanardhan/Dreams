@@ -18,8 +18,9 @@ const cloudflareResponseSchema = z.object({
         .array(
           z.object({
             message: z.object({
-              content: z.string().min(1),
+              content: z.string().default(""),
             }),
+            finish_reason: z.string().optional(),
           }),
         )
         .optional(),
@@ -87,12 +88,12 @@ export class CloudflareAI implements StructuredGenerator, ResearchGenerator {
                 {
                   role: "system",
                   content:
-                    "Return only one valid JSON object matching the requested structure. Do not include Markdown fences or commentary.",
+                    "You are a concise JSON generator. Output the final valid JSON directly without reasoning, thinking, or counting tokens. Do not include Markdown fences or commentary.",
                 },
                 { role: "user", content: prompt },
               ],
               response_format: { type: "json_object" },
-              max_tokens: options.maxCompletionTokens ?? 4096,
+              max_tokens: options.maxCompletionTokens ?? 8192,
             }),
             timeout: 180000,
           },
@@ -104,10 +105,16 @@ export class CloudflareAI implements StructuredGenerator, ResearchGenerator {
           );
         }
 
+        const choice = response.result?.choices?.[0];
         const content =
-          response.result?.choices?.[0]?.message.content ??
+          choice?.message.content ??
           response.result?.response ??
           "";
+        if (!content.trim()) {
+          throw new Error(
+            `Cloudflare AI returned empty content (finish_reason: ${choice?.finish_reason ?? "unknown"})`,
+          );
+        }
         let parsed: unknown;
         try {
           parsed = JSON.parse(this.cleanJson(content));

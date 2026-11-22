@@ -133,6 +133,52 @@ const boxSchema: z.ZodType<VisualBox> = z.preprocess(
       "Object exceeds diagram safe area",
     ),
 );
+export function overlapRatio(first: VisualBox, second: VisualBox) {
+  const width = Math.max(
+    0,
+    Math.min(first.x + first.width, second.x + second.width) -
+      Math.max(first.x, second.x),
+  );
+  const height = Math.max(
+    0,
+    Math.min(first.y + first.height, second.y + second.height) -
+      Math.max(first.y, second.y),
+  );
+  const smallerArea = Math.min(
+    first.width * first.height,
+    second.width * second.height,
+  );
+  return smallerArea === 0 ? 0 : (width * height) / smallerArea;
+}
+export function resolveOverlaps<T extends { box: VisualBox }>(items: T[]): T[] {
+  for (let pass = 0; pass < 8; pass++) {
+    let hadOverlap = false;
+    for (let first = 0; first < items.length; first++) {
+      for (let second = first + 1; second < items.length; second++) {
+        const a = items[first]!;
+        const b = items[second]!;
+        if (overlapRatio(a.box, b.box) > 0.08) {
+          hadOverlap = true;
+          const newY = a.box.y + a.box.height + 20;
+          if (newY + b.box.height <= 1220) {
+            b.box.y = newY;
+          } else {
+            const newX = a.box.x + a.box.width + 20;
+            if (newX + b.box.width <= 880) {
+              b.box.x = newX;
+              b.box.y = Math.min(1250 - b.box.height, a.box.y);
+            } else {
+              b.box.x = Math.max(20, Math.min(880 - b.box.width, 900 - ((second * 180) % 850)));
+              b.box.y = Math.max(80, Math.min(1200 - b.box.height, 100 + ((second * 180) % 1000)));
+            }
+          }
+        }
+      }
+    }
+    if (!hadOverlap) break;
+  }
+  return items;
+}
 const primitiveSpecSchema: z.ZodType<PrimitiveSpec> = z
   .object({
     id: identifierSchema,
@@ -223,84 +269,267 @@ export function normalizeGeneratedVisualPlan(value: unknown): unknown {
     "timeline",
   ])
     if (root[optionalCollection] === undefined) root[optionalCollection] = [];
+  if (Array.isArray(root.assetIntents)) {
+    root.assetIntents = root.assetIntents.slice(0, 2);
+  }
+  if (Array.isArray(root.proposedPrimitives)) {
+    root.proposedPrimitives = root.proposedPrimitives.slice(0, 2);
+  }
   if (Array.isArray(root.world)) {
     const primitiveIds = new Set(
       Array.isArray(root.proposedPrimitives)
         ? root.proposedPrimitives
-            .filter((item) => item && typeof item === "object")
-            .map((item) => (item as Record<string, unknown>).id)
+          .filter((item) => item && typeof item === "object")
+          .map((item) => (item as Record<string, unknown>).id)
         : [],
     );
-    root.world = root.world.map((item) => {
+    root.world = root.world.map((item, itemIndex) => {
       if (!item || typeof item !== "object" || Array.isArray(item)) return item;
       const object = item as Record<string, unknown>;
-      if (typeof object.kind === "string")
-        object.kind = object.kind.trim().toLowerCase();
-      if (!primitiveKinds.includes(object.kind as PrimitiveKind))
-        object.kind = "label";
+      let kind = typeof object.kind === "string" ? object.kind.trim().toLowerCase() : "label";
+      if (!primitiveKinds.includes(kind as PrimitiveKind))
+        kind = "label";
+      let rows: string[][] | undefined;
       if (Array.isArray(object.rows)) {
-        object.rows = object.rows.map((row) =>
+        rows = object.rows.map((row) =>
           row && typeof row === "object" && !Array.isArray(row)
             ? Object.values(row as Record<string, unknown>).map(String)
-            : row,
+            : Array.isArray(row) ? row.map(String) : [String(row)],
         );
       } else if (object.rows && typeof object.rows === "object") {
-        object.rows = Object.values(object.rows as Record<string, unknown>).map(
+        rows = Object.values(object.rows as Record<string, unknown>).map(
           (row) =>
             row && typeof row === "object" && !Array.isArray(row)
               ? Object.values(row as Record<string, unknown>).map(String)
-              : row,
+              : Array.isArray(row) ? row.map(String) : [String(row)],
         );
       }
-      // Composite is only valid when a trusted primitive is supplied. A
-      // missing primitive is safely rendered as a plain semantic rectangle.
-      if (
-        object.kind === "composite" &&
-        (typeof object.primitiveId !== "string" ||
-          !primitiveIds.has(object.primitiveId))
-      )
-        return { ...object, kind: "rect", primitiveId: undefined };
-      return object;
+      let primitiveId = typeof object.primitiveId === "string" && primitiveIds.has(object.primitiveId)
+        ? object.primitiveId
+        : undefined;
+      if (kind === "composite" && !primitiveId) {
+        kind = "label";
+      }
+      const semantic = semanticColors.includes(object.semantic as SemanticColor)
+        ? (object.semantic as SemanticColor)
+        : "structure";
+      const cleanedObj: Record<string, unknown> = {
+        id: typeof object.id === "string" && object.id.trim() ? object.id.trim() : `object-${itemIndex + 1}`,
+        kind,
+        label: typeof object.label === "string" && object.label.trim() ? object.label.trim().slice(0, 60) : `Item ${itemIndex + 1}`,
+        semantic,
+        box: safeVisualBox(object.box),
+      };
+      if (typeof object.detail === "string" && object.detail.trim()) {
+        cleanedObj.detail = object.detail.trim().slice(0, 240);
+      }
+      if (rows && rows.length > 0) {
+        cleanedObj.rows = rows.slice(0, 5).map((r) => r.slice(0, 5).map((c) => c.slice(0, 30)));
+      }
+      if (typeof object.assetId === "string" && object.assetId.trim()) {
+        cleanedObj.assetId = object.assetId.trim();
+      }
+      if (primitiveId) {
+        cleanedObj.primitiveId = primitiveId;
+      }
+      return cleanedObj;
     });
   }
+  const worldObjects = Array.isArray(root.world)
+    ? (root.world.filter(
+      (item) => item && typeof item === "object" && !Array.isArray(item),
+    ) as Array<Record<string, unknown>>)
+    : [];
+  const firstObjId =
+    worldObjects[0] && typeof worldObjects[0].id === "string"
+      ? safeVisualIdentifier(worldObjects[0].id)
+      : "object-1";
+  const secondObjId =
+    worldObjects[1] && typeof worldObjects[1].id === "string"
+      ? safeVisualIdentifier(worldObjects[1].id)
+      : firstObjId;
+
+  if (Array.isArray(root.proposedPrimitives)) {
+    root.proposedPrimitives = root.proposedPrimitives.map((item, pIndex) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+      const p = item as Record<string, unknown>;
+      const validKinds = ["rect", "circle", "line", "path", "text"] as const;
+      const shapes = Array.isArray(p.shapes)
+        ? p.shapes.map((s) => {
+          if (!s || typeof s !== "object" || Array.isArray(s)) return s;
+          const shape = s as Record<string, unknown>;
+          const rawKind = String(shape.kind || "").toLowerCase().trim();
+          const kind = validKinds.includes(rawKind as any) ? rawKind : "rect";
+          const normalizeCoord = (val: unknown, fallback: number) => {
+            const n = Number(val);
+            if (!Number.isFinite(n)) return fallback;
+            if (n > 100) return Math.min(100, Math.round((n / 1000) * 100));
+            return Math.max(0, Math.min(100, Math.round(n)));
+          };
+          const rawX = normalizeCoord(shape.x, 10);
+          const rawY = normalizeCoord(shape.y, 10);
+          const x = Math.min(80, Math.max(0, rawX));
+          const y = Math.min(80, Math.max(0, rawY));
+          const width = shape.width !== undefined
+            ? Math.max(5, Math.min(100 - x, normalizeCoord(shape.width, 20)))
+            : undefined;
+          const height = shape.height !== undefined
+            ? Math.max(5, Math.min(100 - y, normalizeCoord(shape.height, 20)))
+            : undefined;
+          return {
+            ...shape,
+            kind,
+            x,
+            y,
+            ...(width !== undefined ? { width } : {}),
+            ...(height !== undefined ? { height } : {}),
+            semantic: semanticColors.includes(shape.semantic as SemanticColor)
+              ? shape.semantic
+              : "structure",
+          };
+        })
+        : [
+          {
+            kind: "rect",
+            x: 10,
+            y: 10,
+            width: 80,
+            height: 80,
+            semantic: "structure",
+          },
+        ];
+      return {
+        ...p,
+        id:
+          typeof p.id === "string" && p.id.trim()
+            ? safeVisualIdentifier(p.id)
+            : `primitive-${pIndex + 1}`,
+        label:
+          typeof p.label === "string" && p.label.trim()
+            ? p.label.slice(0, 80)
+            : `Primitive ${pIndex + 1}`,
+        shapes,
+      };
+    });
+  }
+
   if (Array.isArray(root.timeline))
     root.timeline = root.timeline.map((entry, index) => {
       if (!entry || typeof entry !== "object" || Array.isArray(entry))
         return entry;
       const action = entry as Record<string, unknown>;
+      let op = String(action.action || "").toLowerCase().trim();
+      if (!operations.includes(op as any)) {
+        if (
+          ["show", "appear", "display", "enter", "intro", "introduce"].includes(
+            op,
+          )
+        )
+          op = "reveal";
+        else if (
+          ["hide", "exit", "disappear", "delete", "clear"].includes(op)
+        )
+          op = "remove";
+        else if (["move", "send", "pass", "transit"].includes(op))
+          op = "transfer";
+        else if (
+          ["change", "update", "modify", "edit", "transform"].includes(op)
+        )
+          op = "mutate";
+        else if (["zoom", "select", "emphasize"].includes(op)) op = "focus";
+        else op = index === 0 ? "reveal" : "focus";
+      }
+
+      let objectIds: string[] = [];
+      if (Array.isArray(action.objectIds)) {
+        objectIds = action.objectIds.map(String).filter(Boolean);
+      } else if (typeof action.objectId === "string" && action.objectId.trim()) {
+        objectIds = [action.objectId.trim()];
+      }
+      if (objectIds.length === 0 && firstObjId) {
+        objectIds = [firstObjId];
+      }
+      if (op === "transfer" && objectIds.length < 2) {
+        if (secondObjId && secondObjId !== objectIds[0]) {
+          objectIds.push(secondObjId);
+        } else {
+          op = "mutate";
+        }
+      }
+
+      if (typeof action.source === "string" && action.source.trim() && !objectIds.includes(action.source.trim())) {
+        objectIds.unshift(action.source.trim());
+      }
+      if (typeof action.destination === "string" && action.destination.trim() && !objectIds.includes(action.destination.trim())) {
+        objectIds.push(action.destination.trim());
+      }
+      const rawAnchor = typeof action.anchor === "string" && action.anchor.trim() ? action.anchor : "step";
+      const anchor = shortAnchor(rawAnchor) as string;
+      const beatId = typeof action.beatId === "string" && action.beatId.trim() ? action.beatId.trim() : "beat-1";
       const motion = motionPresets.includes(action.motion as MotionPreset)
         ? action.motion
-        : normalizedMotion(action.action);
-      return {
-        ...action,
+        : normalizedMotion(op);
+      const cleanedAction: Record<string, unknown> = {
         id:
           typeof action.id === "string" && action.id.trim()
             ? action.id
             : `action-${index + 1}`,
-        anchor: shortAnchor(action.anchor),
+        beatId,
+        action: op,
+        objectIds,
+        anchor,
         motion,
-        ...(action.value === undefined
-          ? {}
-          : {
-              value:
-                typeof action.value === "string"
-                  ? action.value.slice(0, 120)
-                  : JSON.stringify(action.value).slice(0, 120),
-            }),
       };
+      if (action.value !== undefined) {
+        cleanedAction.value =
+          typeof action.value === "string"
+            ? action.value.slice(0, 120)
+            : JSON.stringify(action.value).slice(0, 120);
+      }
+      if (Array.isArray(action.layout)) {
+        cleanedAction.layout = action.layout;
+      }
+      return cleanedAction;
     });
   if (Array.isArray(root.camera))
     root.camera = root.camera.map((entry, index) => {
       if (!entry || typeof entry !== "object" || Array.isArray(entry))
         return entry;
       const action = entry as Record<string, unknown>;
+      let camAction = String(action.action || "").toLowerCase().trim();
+      if (!cameraActions.includes(camAction as any)) {
+        if (camAction.includes("in") || camAction.includes("zoom"))
+          camAction = "push-in";
+        else if (camAction.includes("out")) camAction = "pull-out";
+        else if (camAction.includes("pan")) camAction = "pan";
+        else camAction = "frame";
+      }
+      let objectIds: string[] = [];
+      if (Array.isArray(action.objectIds)) {
+        objectIds = action.objectIds.map(String).filter(Boolean);
+      } else if (typeof action.objectId === "string" && action.objectId.trim()) {
+        objectIds = [action.objectId.trim()];
+      }
+      if (objectIds.length === 0 && firstObjId) {
+        objectIds = [firstObjId];
+      }
+      const rawZoom = Number(action.zoom);
+      const zoom = Number.isFinite(rawZoom)
+        ? Math.max(1, Math.min(1.15, rawZoom))
+        : 1.05;
+      const rawAnchor = typeof action.anchor === "string" && action.anchor.trim() ? action.anchor : "step";
+      const anchor = shortAnchor(rawAnchor) as string;
+      const beatId = typeof action.beatId === "string" && action.beatId.trim() ? action.beatId.trim() : "beat-1";
       return {
-        ...action,
         id:
           typeof action.id === "string" && action.id.trim()
             ? action.id
             : `camera-${index + 1}`,
-        anchor: shortAnchor(action.anchor),
+        beatId,
+        action: camAction,
+        objectIds,
+        zoom,
+        anchor,
       };
     });
   return root;
@@ -313,7 +542,8 @@ export function completeVisualPlanActions(
   plan: VisualPlan,
   content: ContentPlan,
 ): VisualPlan {
-  const firstObject = plan.world[0]?.id;
+  const world = resolveOverlaps(plan.world);
+  const firstObject = world[0]?.id;
   if (!firstObject) return plan;
   const byBeat = new Map<string, typeof plan.timeline>();
   for (const action of plan.timeline) {
@@ -324,11 +554,18 @@ export function completeVisualPlanActions(
   const timeline = content.beats.flatMap((beat, index) => {
     const actions = byBeat.get(beat.id) ?? [];
     if (actions.length) {
-      return actions.map((action, actionIndex) =>
-        actionIndex === 0
-          ? { ...action, anchor: openingAnchor(beat.text) }
-          : action,
-      );
+      return actions.map((action, actionIndex) => {
+        const hasValidAnchor = anchorStart(beat.text, action.anchor) >= 0;
+        const anchor =
+          actionIndex === 0 || !hasValidAnchor
+            ? openingAnchor(beat.text)
+            : action.anchor;
+        return {
+          ...action,
+          anchor,
+          ...(action.layout ? { layout: resolveOverlaps(action.layout) } : {}),
+        };
+      });
     }
     return [
       {
@@ -343,8 +580,8 @@ export function completeVisualPlanActions(
   });
   const visible = new Set<string>();
   const expanded: TimelineAction[] = [];
+  const introducing = new Set(["create", "reveal", "draw"]);
   for (const action of timeline) {
-    const introducing = new Set(["create", "reveal", "draw"]);
     const missing = action.objectIds.filter((id) => !visible.has(id));
     if (missing.length && !introducing.has(action.action))
       for (const id of missing)
@@ -362,7 +599,53 @@ export function completeVisualPlanActions(
     if (action.action === "remove")
       action.objectIds.forEach((id) => visible.delete(id));
   }
-  return { ...plan, timeline: expanded };
+  const beatOrder = new Map(
+    content.beats.map((beat, index) => [beat.id, index] as const),
+  );
+  const camera = plan.camera.flatMap((cam) => {
+    const beat =
+      content.beats.find((b) => b.id === cam.beatId) ?? content.beats[0];
+    if (!beat) return [];
+    const hasValidAnchor = anchorStart(beat.text, cam.anchor) >= 0;
+    const anchor = hasValidAnchor ? cam.anchor : openingAnchor(beat.text);
+    const cameraBeatOrder = beatOrder.get(cam.beatId) ?? 0;
+    const cameraAnchor = anchorStart(beat.text, anchor);
+
+    const availableAtCam = new Set<string>();
+    for (const action of expanded) {
+      const actionOrder =
+        beatOrder.get(action.beatId) ?? Number.MAX_SAFE_INTEGER;
+      const actionBeat = content.beats.find((item) => item.id === action.beatId);
+      const actionAnchor = actionBeat
+        ? anchorStart(actionBeat.text, action.anchor)
+        : Number.MAX_SAFE_INTEGER;
+      if (
+        actionOrder > cameraBeatOrder ||
+        (actionOrder === cameraBeatOrder && actionAnchor > cameraAnchor)
+      ) {
+        break;
+      }
+      if (introducing.has(action.action)) {
+        action.objectIds.forEach((id) => availableAtCam.add(id));
+      }
+      if (action.action === "remove") {
+        action.objectIds.forEach((id) => availableAtCam.delete(id));
+      }
+    }
+
+    let objectIds = cam.objectIds.filter((id) => availableAtCam.has(id));
+    if (objectIds.length === 0) {
+      if (availableAtCam.size > 0) {
+        objectIds = [[...availableAtCam][0]!];
+      } else if (firstObject) {
+        objectIds = [firstObject];
+      } else {
+        return [];
+      }
+    }
+    return [{ ...cam, beatId: beat.id, anchor, objectIds }];
+  });
+  return { ...plan, world, timeline: expanded, camera };
 }
 
 const rawVisualPlanSchema = z
@@ -534,22 +817,6 @@ export function measureCompositionScore(plan: VisualPlan): CompositionMetrics {
   };
 }
 
-function overlapRatio(first: VisualBox, second: VisualBox) {
-  const width = Math.max(
-    0,
-    Math.min(first.x + first.width, second.x + second.width) -
-      Math.max(first.x, second.x),
-  );
-  const height = Math.max(
-    0,
-    Math.min(first.y + first.height, second.y + second.height) -
-      Math.max(first.y, second.y),
-  );
-  return (
-    (width * height) /
-    Math.min(first.width * first.height, second.width * second.height)
-  );
-}
 function words(text: string) {
   return text
     .toLowerCase()
@@ -778,9 +1045,9 @@ export function assertRepairScope(
 ) {
   if (
     JSON.stringify(rejected.assetIntents) !==
-      JSON.stringify(repaired.assetIntents) ||
+    JSON.stringify(repaired.assetIntents) ||
     JSON.stringify(rejected.proposedPrimitives) !==
-      JSON.stringify(repaired.proposedPrimitives)
+    JSON.stringify(repaired.proposedPrimitives)
   )
     throw new Error(
       "Visual quality repair cannot change validated assets or primitive specifications",
