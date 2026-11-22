@@ -145,7 +145,7 @@ export function compileTimeline(
       fromLayout,
     };
   });
-  const camera = plan.camera.map((action) => {
+  const rawCamera = plan.camera.map((action) => {
     const timing = anchorTiming(action.beatId, action.anchor, track);
     return {
       ...action,
@@ -156,18 +156,25 @@ export function compileTimeline(
       ),
     };
   });
-  const sortedCamera = camera.sort((a, b) => a.at - b.at);
-  for (let index = 1; index < sortedCamera.length; index++) {
-    const previous = sortedCamera[index - 1];
-    const current = sortedCamera[index];
-    if (previous && current && current.at < previous.end)
-      throw new Error(
-        `Camera actions ${previous.id} and ${current.id} overlap`,
-      );
+  const sortedCamera = rawCamera.sort((a, b) => a.at - b.at);
+  const resolvedCamera: typeof sortedCamera = [];
+  for (const current of sortedCamera) {
+    const previous = resolvedCamera.at(-1);
+    if (!previous) {
+      resolvedCamera.push(current);
+      continue;
+    }
+    if (current.at < previous.end) {
+      if (current.at <= previous.at + 0.4) {
+        continue;
+      }
+      previous.end = current.at;
+    }
+    resolvedCamera.push(current);
   }
   return {
     actions: actions.sort((a, b) => a.at - b.at),
-    camera: sortedCamera,
+    camera: resolvedCamera,
   };
 }
 

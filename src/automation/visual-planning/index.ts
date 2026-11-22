@@ -561,6 +561,7 @@ export function normalizeGeneratedVisualPlan(value: unknown): unknown {
       if (objectIds.length === 0 && firstObjId) {
         objectIds = [firstObjId];
       }
+      objectIds = objectIds.slice(0, 7);
       if (op === "transfer" && objectIds.length < 2) {
         if (secondObjId && secondObjId !== objectIds[0]) {
           objectIds.push(secondObjId);
@@ -575,6 +576,7 @@ export function normalizeGeneratedVisualPlan(value: unknown): unknown {
       if (typeof action.destination === "string" && action.destination.trim() && !objectIds.includes(action.destination.trim())) {
         objectIds.push(action.destination.trim());
       }
+      objectIds = objectIds.slice(0, 7);
       const rawAnchor = typeof action.anchor === "string" && action.anchor.trim() ? action.anchor : "step";
       const anchor = shortAnchor(rawAnchor) as string;
       const beatId = typeof action.beatId === "string" && action.beatId.trim() ? action.beatId.trim() : "beat-1";
@@ -625,6 +627,7 @@ export function normalizeGeneratedVisualPlan(value: unknown): unknown {
       if (objectIds.length === 0 && firstObjId) {
         objectIds = [firstObjId];
       }
+      objectIds = objectIds.slice(0, 7);
       const rawZoom = Number(action.zoom);
       const zoom = Number.isFinite(rawZoom)
         ? Math.max(1, Math.min(1.15, rawZoom))
@@ -831,10 +834,20 @@ export function completeVisualPlanActions(
   });
   const lastBeat = content.beats.at(-1);
   if (lastBeat && camera.length > 0) {
-    const hasLastWide = camera.some(
-      (c) => c.beatId === lastBeat.id && c.action === "return-wide",
-    );
-    if (!hasLastWide) {
+    let lastCamIndex = -1;
+    for (let i = camera.length - 1; i >= 0; i--) {
+      if (camera[i]?.beatId === lastBeat.id) {
+        lastCamIndex = i;
+        break;
+      }
+    }
+    if (lastCamIndex >= 0) {
+      camera[lastCamIndex] = {
+        ...camera[lastCamIndex]!,
+        action: "return-wide",
+        zoom: 1,
+      };
+    } else {
       camera.push({
         id: `auto-wide-${lastBeat.id}`,
         beatId: lastBeat.id,
