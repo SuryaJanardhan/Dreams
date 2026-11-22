@@ -601,7 +601,31 @@ export function normalizeGeneratedVisualPlan(value: unknown): unknown {
             : JSON.stringify(action.value).slice(0, 120);
       }
       if (Array.isArray(action.layout)) {
-        cleanedAction.layout = action.layout.slice(0, 7);
+        cleanedAction.layout = action.layout
+          .filter((item) => item && typeof item === "object")
+          .slice(0, 7)
+          .map((item) => {
+            const p = item as Record<string, unknown>;
+            const rawId = typeof p.objectId === "string" && p.objectId.trim()
+              ? p.objectId.trim()
+              : (firstObjId || "item");
+            const objectId = safeVisualIdentifier(rawId);
+            const b = p.box && typeof p.box === "object"
+              ? (p.box as Record<string, unknown>)
+              : p;
+            const rawX = Number(b.x);
+            const rawY = Number(b.y);
+            const rawW = Number(b.width);
+            const rawH = Number(b.height);
+            const x = Math.max(0, Math.min(840, Number.isFinite(rawX) ? rawX : 100));
+            const y = Math.max(0, Math.min(1190, Number.isFinite(rawY) ? rawY : 100));
+            const width = Math.max(60, Math.min(900 - x, Number.isFinite(rawW) ? rawW : 200));
+            const height = Math.max(60, Math.min(1250 - y, Number.isFinite(rawH) ? rawH : 120));
+            return {
+              objectId,
+              box: { x, y, width, height },
+            };
+          });
       }
       return cleanedAction;
     });
