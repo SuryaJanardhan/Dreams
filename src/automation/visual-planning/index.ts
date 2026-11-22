@@ -154,11 +154,19 @@ export function resolveOverlaps<T extends { box: VisualBox }>(items: T[]): T[] {
   for (const item of items) {
     if (item.box.y < 70) item.box.y = 70;
     if (item.box.y + item.box.height > 1220) {
-      item.box.height = Math.max(60, 1220 - item.box.y);
+      if (item.box.y > 600) {
+        item.box.y = Math.max(70, 1220 - item.box.height);
+      } else {
+        item.box.height = Math.max(60, 1220 - item.box.y);
+      }
     }
     if (item.box.x < 30) item.box.x = 30;
     if (item.box.x + item.box.width > 870) {
-      item.box.width = Math.max(80, 870 - item.box.x);
+      if (item.box.x > 450) {
+        item.box.x = Math.max(30, 870 - item.box.width);
+      } else {
+        item.box.width = Math.max(80, 870 - item.box.x);
+      }
     }
   }
   for (let pass = 0; pass < 8; pass++) {
@@ -554,6 +562,20 @@ export function completeVisualPlanActions(
 ): VisualPlan {
   const world = resolveOverlaps(
     plan.world.map((obj) => {
+      if (obj.kind === "table") {
+        return {
+          ...obj,
+          box: {
+            x: 60,
+            y: 240,
+            width: 780,
+            height: Math.min(
+              620,
+              Math.max(480, (obj.rows?.length ?? 4) * 110 + 100),
+            ),
+          },
+        };
+      }
       const area = obj.box.width * obj.box.height;
       if (area < 18000) {
         const width = Math.max(obj.box.width, 180);
@@ -688,6 +710,22 @@ export function completeVisualPlanActions(
     }
     return [{ ...cam, beatId: beat.id, anchor, objectIds }];
   });
+  const lastBeat = content.beats.at(-1);
+  if (lastBeat && camera.length > 0) {
+    const hasLastWide = camera.some(
+      (c) => c.beatId === lastBeat.id && c.action === "return-wide",
+    );
+    if (!hasLastWide) {
+      camera.push({
+        id: `auto-wide-${lastBeat.id}`,
+        beatId: lastBeat.id,
+        action: "return-wide",
+        objectIds: [],
+        anchor: openingAnchor(lastBeat.text),
+        zoom: 1,
+      });
+    }
+  }
   return { ...plan, world, timeline: expanded, camera };
 }
 
@@ -1051,7 +1089,7 @@ export function createVisualPlan(groq: StructuredGenerator) {
 Output JSON {version:2,world:[{id,kind,label,semantic,box:{x,y,width,height},detail?,rows?,assetId?,primitiveId?}],timeline:[{id,beatId,action,objectIds,anchor,value?,motion,layout?:[{objectId,box}]}],camera:[{id,beatId,action,objectIds,anchor,zoom}],assetIntents:[{id,query,purpose,requiredFeatures,sourcePreference:"official-first"}],proposedPrimitives:[{id,label,shapes:[{kind,x,y,width?,height?,text?,semantic}]}]}.
 This is a single continuous animated composition, never a sequence of unrelated slides. First understand the narration's cause-and-effect, then stage only the objects needed to show it. Give objects a clear spatial home and preserve their identity, scale, orientation and relationships across beats. Use the same object to show changing state: insert a row, move a token, open a lock, fill a queue, split a branch, reveal a result. Do not redraw or replace an object just to signal a new beat.
 Choreograph each beat as a small visual sentence: introduce or focus the subject, perform one readable causal action, then let the result settle before the next idea. Prefer a few large, legible motions over many tiny decorative movements. Transfers must visibly travel from source to destination; use a curved path when it clarifies routing. Reflows must animate every affected object's move to its stated destination. Use staggered entrances only for related objects. Keep motion directional, paced and motivated by the spoken words. Never teleport, flash, jitter, bounce without purpose, or move the whole scene at once. Use camera motion sparingly and return to a stable composition after a close look.
-Compose for a phone screen: canvas is 900x1250. Keep all objects safely within x: 60 to 840 and y: 80 to 1180 to avoid camera edge clipping. Aim for 40% to 65% vertical frame occupancy; never leave the canvas as an empty 85% void. Stage primary nodes with bold, legible sizes: primary cards should be width 260 to 380, height 160 to 260. For comparison topics, stage two tracks side by side (Track A on left x: 60 to 400, Track B on right x: 480 to 840) and include a comparison payoff table (width: 720 to 800, height: 380 to 520, x: 60 to 90, y: 640 to 700) in the concluding beat contrasting key dimensions (such as State, Revocation, Scalability, Storage) with 3 to 4 structured rows. Build visual contrast with size, position, line weight and the restrained semantic palette. Use organic hand-drawn strokes and purposeful connector paths; avoid the look of a dashboard made from boxes. A container is appropriate only when it represents a real object such as a table, code editor, browser, or device. Keep captions unobstructed and leave safe space near the screen edges.
+Compose for a phone screen: canvas is 900x1250. Keep all objects safely within x: 60 to 840 and y: 80 to 1180 to avoid camera edge clipping. Aim for 40% to 65% vertical frame occupancy; never leave the canvas as an empty 85% void. Stage primary nodes with bold, legible sizes: primary cards should be width 260 to 380, height 160 to 260. For comparison topics, stage two tracks side by side (Track A on left x: 60 to 400, Track B on right x: 480 to 840) and include a comparison payoff table (width: 760 to 800, height: 500 to 600, x: 60, y: 240 to 300) in the concluding beat contrasting key dimensions (such as State, Revocation, Scalability, Storage) with 3 to 4 structured rows. Build visual contrast with size, position, line weight and the restrained semantic palette. Use organic hand-drawn strokes and purposeful connector paths; avoid the look of a dashboard made from boxes. A container is appropriate only when it represents a real object such as a table, code editor, browser, or device. Keep captions unobstructed and leave safe space near the screen edges.
 Use 2–7 simultaneously visible objects, stable lowercase kebab-case IDs, and no accidental overlaps. Every beat needs at least one timeline action. Actions must follow narration beat order. The first action must anchor within the first six spoken words. Anchors must be exact phrases from the beat. Use reflow with destination boxes when an existing object moves; nothing may teleport. Every box must be at least 80×60. Reuse exact normalized IDs in every reference.
 Use trusted kinds ${primitiveKinds.join(", ")}, actions ${operations.join(", ")}, motion presets ${motionPresets.join(", ")}, and semantic colors ${semanticColors.join(", ")}. Prefer meaningful internal actions: row-insert, queue-advance, lock/unlock, highlight-code, fail/succeed, expire and branch. Transfers need source and destination. Camera zoom must remain 1–1.15.
 Canvas is 900×1250. Use polished technical illustration with subtle organic black strokes, white space and restrained semantic fills. Use an image only for a real interface or product and provide a matching official-first asset intent. Use composite only when no trusted kind works. Never request humans, avatars, decorative backgrounds, logos, watermarks, arbitrary colors or executable code. ${error ? `Repair these validation errors: ${error}` : ""}`,

@@ -243,9 +243,13 @@ function targetCamera(
   const centerX = (left + right) / 2;
   const centerY = (top + bottom) / 2;
   const scale = action.zoom;
+  const rawX = 450 - centerX * scale;
+  const rawY = 625 - centerY * scale;
+  const minX = 900 * (1 - scale);
+  const minY = 1250 * (1 - scale);
   return {
-    x: 450 - centerX * scale,
-    y: 625 - centerY * scale,
+    x: Math.max(minX, Math.min(0, rawX)),
+    y: Math.max(minY, Math.min(0, rawY)),
     scale,
   };
 }
