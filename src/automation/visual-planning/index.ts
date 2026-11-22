@@ -395,7 +395,7 @@ export function normalizeGeneratedVisualPlan(value: unknown): unknown {
           .map((item) => (item as Record<string, unknown>).id)
         : [],
     );
-    root.world = root.world.map((item, itemIndex) => {
+    root.world = root.world.slice(0, 18).map((item, itemIndex) => {
       if (!item || typeof item !== "object" || Array.isArray(item)) return item;
       const object = item as Record<string, unknown>;
       let kind = typeof object.kind === "string" ? object.kind.trim().toLowerCase() : "label";
@@ -526,7 +526,7 @@ export function normalizeGeneratedVisualPlan(value: unknown): unknown {
   }
 
   if (Array.isArray(root.timeline))
-    root.timeline = root.timeline.map((entry, index) => {
+    root.timeline = root.timeline.slice(0, 48).map((entry, index) => {
       if (!entry || typeof entry !== "object" || Array.isArray(entry))
         return entry;
       const action = entry as Record<string, unknown>;
@@ -601,12 +601,12 @@ export function normalizeGeneratedVisualPlan(value: unknown): unknown {
             : JSON.stringify(action.value).slice(0, 120);
       }
       if (Array.isArray(action.layout)) {
-        cleanedAction.layout = action.layout;
+        cleanedAction.layout = action.layout.slice(0, 7);
       }
       return cleanedAction;
     });
   if (Array.isArray(root.camera))
-    root.camera = root.camera.map((entry, index) => {
+    root.camera = root.camera.slice(0, 8).map((entry, index) => {
       if (!entry || typeof entry !== "object" || Array.isArray(entry))
         return entry;
       const action = entry as Record<string, unknown>;
@@ -706,21 +706,21 @@ export function completeVisualPlanActions(
             : action.anchor;
         const layout = action.layout
           ? resolveOverlaps(
-              action.layout.map((placement) => {
-                const area = placement.box.width * placement.box.height;
-                if (area < 18000) {
-                  const width = Math.max(placement.box.width, 180);
-                  const height = Math.max(placement.box.height, 120);
-                  const x = Math.min(placement.box.x, 900 - width);
-                  const y = Math.min(placement.box.y, 1250 - height);
-                  return {
-                    ...placement,
-                    box: { ...placement.box, x, y, width, height },
-                  };
-                }
-                return placement;
-              }),
-            )
+            action.layout.map((placement) => {
+              const area = placement.box.width * placement.box.height;
+              if (area < 18000) {
+                const width = Math.max(placement.box.width, 180);
+                const height = Math.max(placement.box.height, 120);
+                const x = Math.min(placement.box.x, 900 - width);
+                const y = Math.min(placement.box.y, 1250 - height);
+                return {
+                  ...placement,
+                  box: { ...placement.box, x, y, width, height },
+                };
+              }
+              return placement;
+            }),
+          )
           : undefined;
         return {
           ...action,
