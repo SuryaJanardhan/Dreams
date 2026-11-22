@@ -63,7 +63,7 @@ export function parseGroundedJson(text: string): unknown {
   }
 }
 export class Gemini {
-  constructor(private readonly http: Http) {}
+  constructor(private readonly http: Http) { }
   async generate<T>(
     model: string,
     key: string,
@@ -204,6 +204,14 @@ export function normalizeGeneratedPlan(value: unknown): unknown {
     else if (t.includes("scenario")) plan.type = "scenario";
     else plan.type = "question";
   }
+  if (typeof plan.narration === "string") {
+    plan.narration = plan.narration
+      .replace(/\*+/g, "")
+      .replace(/\[[^\]]+\]/g, "")
+      .replace(/(?:^|\n)\s*(?:hook|gap|value|loop)\s*:\s*/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
   if (!plan.copies || typeof plan.copies !== "object" || Array.isArray(plan.copies))
     plan.copies = {};
   if (plan.copies && typeof plan.copies === "object" && !Array.isArray(plan.copies)) {
@@ -250,15 +258,20 @@ export function normalizeGeneratedPlan(value: unknown): unknown {
               : `beat-${index + 1}`,
           text:
             typeof b.text === "string" && b.text.trim()
-              ? b.text.trim()
+              ? b.text
+                  .replace(/\*+/g, "")
+                  .replace(/\[[^\]]+\]/g, "")
+                  .replace(/(?:^|\n)\s*(?:hook|gap|value|loop)\s*:\s*/gi, " ")
+                  .replace(/\s+/g, " ")
+                  .trim()
               : typeof b.purpose === "string" && b.purpose.trim()
                 ? b.purpose.trim()
                 : `Step ${index + 1}`,
           purpose:
             typeof b.purpose === "string" && b.purpose.trim()
               ? (b.purpose.trim().length >= 5
-                  ? b.purpose.trim()
-                  : `Show ${b.purpose.trim()}`)
+                ? b.purpose.trim()
+                : `Show ${b.purpose.trim()}`)
               : `Causal step ${index + 1}`,
         };
       }
@@ -292,8 +305,8 @@ export function normalizeGeneratedPlan(value: unknown): unknown {
         const existing = existingBeats[i];
         const purpose =
           existing &&
-          typeof existing.purpose === "string" &&
-          existing.purpose.length >= 5
+            typeof existing.purpose === "string" &&
+            existing.purpose.length >= 5
             ? existing.purpose
             : `Advance step ${i + 1}`;
         return {
