@@ -20,6 +20,9 @@ const environment = z.object({
     )
     .pipe(z.array(z.string().min(10)).min(1).max(4)),
   GROQ_MODEL: z.string().default("qwen/qwen3.8-27b"),
+  CLOUDFLARE_API_TOKEN: z.string().default(""),
+  CLOUDFLARE_ACCOUNT_ID: z.string().default("f9b0028ca0fabb23ddc0f9d79933af3b"),
+  CLOUDFLARE_MODEL: z.string().default("@cf/google/gemma-4-26b-a4b-it"),
   ASSEMBLYAI_API_KEY: z.string().min(1),
   SUPABASE_URL: z.url(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
@@ -104,6 +107,7 @@ export function loadConfig(
   }
   const keys = [
     "GEMINI_API_KEY",
+    "CLOUDFLARE_API_TOKEN",
     "ASSEMBLYAI_API_KEY",
     "SUPABASE_SERVICE_ROLE_KEY",
     "GOOGLE_CLIENT_SECRET",

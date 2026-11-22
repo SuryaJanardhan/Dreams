@@ -3,7 +3,8 @@ import { resolve } from "node:path";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { loadConfig, redact } from "./operations/config.js";
 import { Http } from "./operations/http.js";
-import { Groq } from "./ai/groq.js";
+// import { Groq } from "./ai/groq.js";
+import { CloudflareAI } from "./ai/cloudflare.js";
 import { LocalFallbackGenerator } from "./ai/local-fallback.js";
 import { command, probe } from "./operations/media.js";
 import { createNotifier } from "./operations/email.js";
@@ -28,7 +29,7 @@ import { createVisualQuality, VisualQualityError } from "./quality/index.js";
 import { ApprovalStore } from "./approval/store.js";
 import { runWorkflow } from "./workflow/index.js";
 import { message } from "./domain.js";
-import type { Task, Progress, PrimitiveSpec, ContentPlan, VisualPlan } from "./domain.js";
+import type { Task, Progress, PrimitiveSpec, ContentPlan, VisualPlan, RenderedVideo, ResearchPacket } from "./domain.js";
 
 function localFixtureSheets(root: string) {
   const outputDir = process.env.LOCAL_OUTPUT_DIR || resolve(root, "output");
@@ -43,6 +44,17 @@ function localFixtureSheets(root: string) {
     sourceUrls: [],
   };
   const save = async (progress: Progress) => {
+    progress.fixtureMetadata = {
+      voiceSource: "fixture-voice",
+      captionSource: "fixture-captions",
+      aiFallback: process.env.LOCAL_AI_FALLBACK === "true",
+      visualReview: "bypassed-fixture-mode",
+      productionReady: false,
+    };
+    if (progress.status === "AwaitingApproval") {
+      progress.remarks =
+        "Local fixture run: voice and visual review bypassed for local testing. Not approved for production publication.";
+    }
     await mkdir(outputDir, { recursive: true });
     await writeFile(resolve(outputDir, "progress.json"), JSON.stringify(progress, null, 2), "utf8");
   };
@@ -59,31 +71,194 @@ function localFixtureSheets(root: string) {
   };
 }
 
+function localFixtureResearch(): ResearchPacket {
+  return {
+    mode: "fixture-research",
+    summary:
+      "JWT authentication stores signed claims in a token the client presents on each request, so servers can verify it without keeping a session record. Revocation is harder because issued tokens can remain valid until expiry unless the system adds a denylist or short-lived access tokens with refresh-token rotation. Server-side sessions store login state on the server and give it direct control over logout and invalidation, but horizontally scaled servers need shared session storage. JWTs fit stateless distributed APIs; sessions fit applications where immediate revocation matters most.",
+    sources: [],
+  };
+}
+
+function localFixtureContent(research: ResearchPacket): ContentPlan {
+  return {
+    type: "comparison",
+    title: "JWTs vs server-side sessions",
+    narration:
+      "Both JWTs and server-side sessions answer the same question: is this request from a signed-in user? A JWT puts the claim in a signed token, so every service can verify it without looking up a session. That makes stateless APIs easier to spread across servers. But revocation is harder: an issued token can remain valid until it expires unless you add a denylist or short-lived access tokens. A server-side session keeps the login state on the server. Logout or account disablement can invalidate it immediately, but multiple servers need shared session storage. Choose JWTs for distributed APIs when controlled expiry is acceptable; choose sessions when immediate revocation matters more.",
+    copies: {
+      youtube: {
+        title: "JWTs vs server-side sessions",
+        description:
+          "A clear comparison of JWT tokens and server-held login sessions.",
+      },
+      instagram: {
+        title: "JWTs vs sessions",
+        description:
+          "See how token-based and server-side authentication differ in revocation and scaling.",
+      },
+      facebook: {
+        title: "JWT authentication vs sessions",
+        description:
+          "Compare stateless JWTs with sessions when choosing authentication for an API.",
+      },
+    },
+    beats: [
+      {
+        id: "beat-1",
+        text:
+          "Both JWTs and server-side sessions answer the same question: is this request from a signed-in user?",
+        purpose: "introduce shared authentication goal",
+      },
+      {
+        id: "beat-2",
+        text:
+          "A JWT puts the claim in a signed token, so every service can verify it without looking up a session. That makes stateless APIs easier to spread across servers.",
+        purpose: "show token travelling to distributed servers",
+      },
+      {
+        id: "beat-3",
+        text:
+          "But revocation is harder: an issued token can remain valid until it expires unless you add a denylist or short-lived access tokens.",
+        purpose: "show why expiry and revocation differ",
+      },
+      {
+        id: "beat-4",
+        text:
+          "A server-side session keeps the login state on the server. Logout or account disablement can invalidate it immediately, but multiple servers need shared session storage.",
+        purpose: "show server-held state and shared storage",
+      },
+      {
+        id: "beat-5",
+        text:
+          "Choose JWTs for distributed APIs when controlled expiry is acceptable; choose sessions when immediate revocation matters more.",
+        purpose: "compare tradeoffs and conclude",
+      },
+    ],
+    research,
+    grade: 92,
+  };
+}
+
 function localFixtureVisualPlan(content: ContentPlan): VisualPlan {
   const world: VisualPlan["world"] = [
-    { id: "jwt-token", kind: "token", label: "JWT", detail: "Signed claim travels with each request", semantic: "active", box: { x: 70, y: 190, width: 340, height: 250 } },
-    { id: "api-cluster", kind: "server-cluster", label: "API servers", detail: "Verify token locally", semantic: "structure", box: { x: 500, y: 190, width: 330, height: 250 } },
-    { id: "session-store", kind: "database", label: "Session store", detail: "Login state lives here", semantic: "success", box: { x: 290, y: 520, width: 340, height: 250 } },
-    { id: "decision-table", kind: "table", label: "Choose by tradeoff", semantic: "structure", box: { x: 80, y: 850, width: 740, height: 300 }, rows: [["JWT", "Scale out; expiry-based revocation"], ["Session", "Shared state; immediate revocation"]] },
+    {
+      id: "jwt-token",
+      kind: "token",
+      label: "JWT",
+      detail: "Signed claim travels with each request",
+      semantic: "active",
+      box: { x: 60, y: 160, width: 360, height: 280 },
+    },
+    {
+      id: "api-cluster",
+      kind: "server-cluster",
+      label: "API servers",
+      detail: "Verify token locally",
+      semantic: "structure",
+      box: { x: 480, y: 160, width: 360, height: 280 },
+    },
+    {
+      id: "session-store",
+      kind: "database",
+      label: "Session store",
+      detail: "Login state lives here",
+      semantic: "success",
+      box: { x: 250, y: 480, width: 400, height: 320 },
+    },
+    {
+      id: "decision-table",
+      kind: "table",
+      label: "Choose by tradeoff",
+      semantic: "structure",
+      box: { x: 60, y: 280, width: 780, height: 600 },
+      rows: [
+        ["JWT", "Scale out; expiry revocation"],
+        ["Session", "Shared state; instant revoke"],
+      ],
+    },
   ];
   const timeline: VisualPlan["timeline"] = [];
   let visible = ["jwt-token", "api-cluster"];
   for (const [index, beat] of content.beats.entries()) {
     const anchor = beat.text.trim().split(/\s+/).slice(0, 6).join(" ").slice(0, 60);
-    if (index === 0) timeline.push({ id: "fixture-intro", beatId: beat.id, action: "reveal", objectIds: visible, anchor, motion: "soft-enter" });
-    else if (index === 1) timeline.push({ id: "fixture-jwt-transfer", beatId: beat.id, action: "transfer", objectIds: ["jwt-token", "api-cluster"], anchor, motion: "travel-path" });
-    else if (index === 2) timeline.push({ id: "fixture-expiry", beatId: beat.id, action: "expire", objectIds: ["jwt-token"], anchor, motion: "state-change" });
+    if (index === 0)
+      timeline.push({
+        id: "fixture-intro",
+        beatId: beat.id,
+        action: "reveal",
+        objectIds: visible,
+        anchor,
+        motion: "soft-enter",
+      });
+    else if (index === 1)
+      timeline.push({
+        id: "fixture-jwt-transfer",
+        beatId: beat.id,
+        action: "transfer",
+        objectIds: ["jwt-token", "api-cluster"],
+        anchor,
+        motion: "travel-path",
+      });
+    else if (index === 2)
+      timeline.push({
+        id: "fixture-expiry",
+        beatId: beat.id,
+        action: "expire",
+        objectIds: ["jwt-token"],
+        anchor,
+        motion: "state-change",
+      });
     else if (index === 3) {
       visible = [...visible, "session-store"];
-      timeline.push({ id: "fixture-session", beatId: beat.id, action: "reveal", objectIds: ["session-store"], anchor, motion: "soft-enter" });
+      timeline.push({
+        id: "fixture-session",
+        beatId: beat.id,
+        action: "reveal",
+        objectIds: ["session-store"],
+        anchor,
+        motion: "soft-enter",
+      });
     } else if (index === 4) {
-      timeline.push({ id: "fixture-clear", beatId: beat.id, action: "remove", objectIds: visible, anchor, motion: "soft-exit" });
+      timeline.push({
+        id: "fixture-clear",
+        beatId: beat.id,
+        action: "remove",
+        objectIds: visible,
+        anchor,
+        motion: "soft-exit",
+      });
       visible = ["decision-table"];
-      timeline.push({ id: "fixture-decision", beatId: beat.id, action: "reveal", objectIds: visible, anchor, motion: "rearrange" });
-    } else timeline.push({ id: `fixture-hold-${index}`, beatId: beat.id, action: "focus", objectIds: ["decision-table"], anchor, motion: "focus" });
+      timeline.push({
+        id: "fixture-decision",
+        beatId: beat.id,
+        action: "reveal",
+        objectIds: visible,
+        anchor,
+        motion: "rearrange",
+      });
+    } else
+      timeline.push({
+        id: `fixture-hold-${index}`,
+        beatId: beat.id,
+        action: "focus",
+        objectIds: ["decision-table"],
+        anchor,
+        motion: "focus",
+      });
   }
-  const candidate: VisualPlan = { version: 2, world, timeline, camera: [], assetIntents: [], proposedPrimitives: [] };
-  return validateVisualPlan(completeVisualPlanActions(candidate, content), content);
+  const candidate: VisualPlan = {
+    version: 2,
+    world,
+    timeline,
+    camera: [],
+    assetIntents: [],
+    proposedPrimitives: [],
+  };
+  return validateVisualPlan(
+    completeVisualPlanActions(candidate, content),
+    content,
+  );
 }
 export async function main() {
   let secrets: string[] = [];
@@ -123,11 +298,20 @@ export async function main() {
     const localMode = process.env.LOCAL_FIXTURE_MODE === "true";
     const localOutputDir = process.env.LOCAL_OUTPUT_DIR || resolve(config.root, "output");
     const sheets = localMode ? localFixtureSheets(config.root) : new Sheets(config, http);
-    const provider = new Groq(
-      { keys: config.GROQ_API_KEYS, model: config.GROQ_MODEL },
+    // Google and Groq providers commented out; using Cloudflare Workers AI with Gemma 4 26B
+    // const provider = new Groq(
+    //   { keys: config.GROQ_API_KEYS, model: config.GROQ_MODEL },
+    //   http,
+    // );
+    const provider = new CloudflareAI(
+      {
+        accountId: config.CLOUDFLARE_ACCOUNT_ID,
+        apiToken: config.CLOUDFLARE_API_TOKEN,
+        model: config.CLOUDFLARE_MODEL,
+      },
       http,
     );
-    const groq = process.env.LOCAL_AI_FALLBACK === "true"
+    const groq = process.env.LOCAL_AI_FALLBACK === "true" || localMode
       ? new LocalFallbackGenerator(provider, config.root, signal)
       : provider;
     const notifier = createNotifier(process.env, secrets);
@@ -172,8 +356,12 @@ export async function main() {
         return sheets.pause(redact(reason, secrets));
       },
       workspace: (id) => createWorkspace(config.root, id),
-      research: createResearch(groq),
-      content: createContent(groq),
+      research: localMode
+        ? async () => localFixtureResearch()
+        : createResearch(groq),
+      content: localMode
+        ? async (_task, res) => localFixtureContent(res)
+        : createContent(groq),
       promotedPrimitives: () => sheets.promotedPrimitives(parsePrimitiveSpec),
       visualPlan: localMode
         ? async (_task, plan) => localFixtureVisualPlan(plan)
@@ -196,10 +384,35 @@ export async function main() {
             );
             const info = await assertAudio(path, signal());
             validateNarrationDuration(info.duration);
-            return { path, ...info };
+            return { path, ...info, source: "fixture-voice" as const };
           }
         : createVoice(config, signal),
-      captions: createCaptions(config, http),
+      captions: async (plan, narration) => {
+        if (localMode && (!config.ASSEMBLYAI_API_KEY || config.ASSEMBLYAI_API_KEY.includes("fixture"))) {
+          const rawWords = plan.narration.trim().split(/\s+/);
+          const wordDuration = narration.duration / rawWords.length;
+          const timedWords = rawWords.map((text, index) => ({
+            text,
+            start: Math.round(index * wordDuration * 100) / 100,
+            end: Math.round((index + 0.85) * wordDuration * 100) / 100,
+          }));
+          return {
+            words: timedWords,
+            beats: plan.beats.map((beat, bIndex) => {
+              const bStart = (bIndex * narration.duration) / plan.beats.length;
+              const bEnd = ((bIndex + 1) * narration.duration) / plan.beats.length;
+              return { ...beat, start: bStart, end: bEnd };
+            }),
+            duration: narration.duration,
+            source: "fixture-captions" as const,
+          };
+        }
+        const result = await createCaptions(config, http)(plan, narration);
+        if (localMode) {
+          result.source = "fixture-captions";
+        }
+        return result;
+      },
       render: (plan, visualPlan, assets, narration, captions, workspace) =>
         renderVideo(plan, visualPlan, narration, captions, workspace, {
           config,
@@ -223,7 +436,7 @@ export async function main() {
         }
         const review = createVisualQuality(groq, signal);
         try {
-          await review(plan, visualPlan, video, workspace);
+          await review(plan, visualPlan, video, workspace, captions);
           return video;
         } catch (error) {
           const repaired = await repairVisualPlan(
@@ -259,15 +472,25 @@ export async function main() {
               log: (text) => console.log(redact(text, secrets)),
             },
           );
-          await review(plan, repaired, rerendered, workspace);
+          await review(plan, repaired, rerendered, workspace, captions);
           return rerendered;
         }
       },
       prepareApproval: async (video, plan, progress) => {
         if (localMode) {
+          const stampedVideo: RenderedVideo = {
+            ...video,
+            ...(progress.fixtureMetadata
+              ? { fixtureMetadata: progress.fixtureMetadata }
+              : {}),
+          };
           await mkdir(localOutputDir, { recursive: true });
           await copyFile(video.path, resolve(localOutputDir, "final.mp4"));
-          await writeFile(resolve(localOutputDir, "final-video.json"), JSON.stringify(video, null, 2), "utf8");
+          await writeFile(
+            resolve(localOutputDir, "final-video.json"),
+            JSON.stringify(stampedVideo, null, 2),
+            "utf8",
+          );
           return {
             summary: {
               id: "local-fixture-approval",

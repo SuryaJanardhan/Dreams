@@ -459,6 +459,81 @@ export const visualPlanSchema: z.ZodType<VisualPlan> = z.preprocess(
   rawVisualPlanSchema,
 );
 
+export interface CompositionMetrics {
+  occupancyRatio: number;
+  maxOverlapRatio: number;
+  minObjectArea: number;
+  maxLabelLength: number;
+  maxDetailLength: number;
+  score: number;
+}
+
+export function measureCompositionScore(plan: VisualPlan): CompositionMetrics {
+  const sceneArea = 900 * 1250;
+  if (!plan.world || plan.world.length === 0) {
+    return {
+      occupancyRatio: 0,
+      maxOverlapRatio: 0,
+      minObjectArea: 0,
+      maxLabelLength: 0,
+      maxDetailLength: 0,
+      score: 0,
+    };
+  }
+
+  let totalArea = 0;
+  let minArea = Infinity;
+  let maxLabelLength = 0;
+  let maxDetailLength = 0;
+
+  for (const obj of plan.world) {
+    const area = obj.box.width * obj.box.height;
+    totalArea += area;
+    if (area < minArea) minArea = area;
+    if (obj.label.length > maxLabelLength) maxLabelLength = obj.label.length;
+    if (obj.detail && obj.detail.length > maxDetailLength) {
+      maxDetailLength = obj.detail.length;
+    }
+  }
+
+  let maxOverlap = 0;
+  for (let first = 0; first < plan.world.length; first++) {
+    for (let second = first + 1; second < plan.world.length; second++) {
+      const a = plan.world[first];
+      const b = plan.world[second];
+      if (a && b) {
+        const ratio = overlapRatio(a.box, b.box);
+        if (ratio > maxOverlap) maxOverlap = ratio;
+      }
+    }
+  }
+
+  const occupancyRatio = Math.min(
+    1,
+    Math.round((totalArea / sceneArea) * 1000) / 1000,
+  );
+
+  let score = 100;
+  if (occupancyRatio < 0.15)
+    score -= Math.min(40, Math.round((0.15 - occupancyRatio) * 200));
+  if (maxLabelLength > 50) score -= Math.min(20, (maxLabelLength - 50) * 2);
+  if (maxDetailLength > 140)
+    score -= Math.min(15, Math.round((maxDetailLength - 140) / 5));
+  if (maxOverlap > 0.12)
+    score -= Math.min(25, Math.round((maxOverlap - 0.12) * 100));
+  if (minArea < 15000)
+    score -= Math.min(15, Math.round((15000 - minArea) / 1000));
+
+  return {
+    occupancyRatio,
+    maxOverlapRatio: Math.round(maxOverlap * 1000) / 1000,
+    minObjectArea: minArea === Infinity ? 0 : minArea,
+    maxLabelLength,
+    maxDetailLength,
+    score: Math.max(0, Math.min(100, score)),
+  };
+}
+
 function overlapRatio(first: VisualBox, second: VisualBox) {
   const width = Math.max(
     0,
@@ -509,6 +584,10 @@ export function validateVisualPlan(plan: VisualPlan, content: ContentPlan) {
   const intents = new Set(plan.assetIntents.map((intent) => intent.id));
   const primitives = new Set(plan.proposedPrimitives.map((item) => item.id));
   for (const object of plan.world) {
+    if (object.label.length > 50)
+      errors.push(`Object ${object.id} label exceeds 50 characters`);
+    if (object.detail && object.detail.length > 140)
+      errors.push(`Object ${object.id} detail exceeds 140 characters`);
     if (
       object.kind === "image" &&
       (!object.assetId || !intents.has(object.assetId))
@@ -577,6 +656,14 @@ export function validateVisualPlan(plan: VisualPlan, content: ContentPlan) {
       const box = boxes.get(id);
       return box ? [{ id, box }] : [];
     });
+    const totalActiveArea = active.reduce(
+      (sum, item) => sum + item.box.width * item.box.height,
+      0,
+    );
+    if (active.length > 0 && totalActiveArea < 15000)
+      errors.push(
+        `Action ${action.id} leaves visual diagram too sparse (${totalActiveArea}px² area)`,
+      );
     for (let first = 0; first < active.length; first++)
       for (let second = first + 1; second < active.length; second++) {
         const a = active[first];

@@ -47,7 +47,11 @@ export interface SourceLink {
   title: string;
 }
 export interface ResearchPacket {
-  mode: "primary-evidence" | "provider-best-effort" | "gemini-best-effort";
+  mode:
+    | "primary-evidence"
+    | "provider-best-effort"
+    | "gemini-best-effort"
+    | "fixture-research";
   summary: string;
   sources: SourceLink[];
 }
@@ -74,6 +78,7 @@ export interface Narration {
   path: string;
   duration: number;
   sampleRate: number;
+  source?: "production-voice" | "fixture-voice";
 }
 export interface Word {
   text: string;
@@ -88,6 +93,7 @@ export interface CaptionTrack {
   words: Word[];
   beats: TimedBeat[];
   duration: number;
+  source?: "assemblyai-verified" | "fixture-captions";
 }
 export type SemanticColor =
   "structure" | "active" | "success" | "warning" | "failure";
@@ -238,6 +244,7 @@ export interface RenderedVideo {
   height: number;
   fps: number;
   grade: number;
+  fixtureMetadata?: FixtureMetadata | undefined;
 }
 export type ApprovalStatus = "approved" | "rejected";
 export interface ApprovalSummary {
@@ -280,6 +287,13 @@ export interface Finalization {
   pause: "not-required" | "saved" | "failed";
   notification: "pending" | "sent" | "failed";
 }
+export interface FixtureMetadata {
+  voiceSource: "production-voice" | "fixture-voice";
+  captionSource: "assemblyai-verified" | "fixture-captions";
+  aiFallback: boolean;
+  visualReview: "reviewed" | "bypassed-fixture-mode";
+  productionReady: boolean;
+}
 export interface Progress {
   jobId: string;
   task: Task;
@@ -304,6 +318,7 @@ export interface Progress {
   journal?: PublicationJournal;
   finalization?: Finalization;
   approval?: ApprovalSummary;
+  fixtureMetadata?: FixtureMetadata;
 }
 export type Outcome =
   | { state: "NoWork" | "Paused"; detail: string }

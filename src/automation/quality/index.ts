@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import sharp from "sharp";
 import { z } from "zod";
 import type {
+  CaptionTrack,
   ContentPlan,
   RenderedVideo,
   VisualPlan,
@@ -11,6 +12,7 @@ import type {
 import type { StructuredGenerator } from "../ai/index.js";
 import type { Config } from "../operations/config.js";
 import { command } from "../operations/media.js";
+import { measureCompositionScore } from "../visual-planning/index.js";
 
 const reviewSchema = z.object({
   technicalMeaning: z.number().int().min(0).max(100),
@@ -69,6 +71,65 @@ export function requireVisualQuality(review: z.infer<typeof reviewSchema>) {
   );
 }
 
+export interface QualityValidationResult {
+  valid: boolean;
+  occupancyRatio: number;
+  durationDiscrepancy: number;
+  errors: string[];
+}
+
+export function validateDeterministicQuality(
+  video: Pick<RenderedVideo, "duration" | "width" | "height">,
+  plan: VisualPlan,
+  content: ContentPlan,
+  captions?: CaptionTrack,
+): QualityValidationResult {
+  const errors: string[] = [];
+
+  if (video.width !== 1080 || video.height !== 1920) {
+    errors.push(
+      `Video dimensions must be 1080x1920 (got ${video.width}x${video.height})`,
+    );
+  }
+
+  let durationDiscrepancy = 0;
+  if (captions && captions.duration > 0) {
+    durationDiscrepancy = Math.abs(video.duration - captions.duration);
+    if (durationDiscrepancy > 1.5) {
+      errors.push(
+        `Duration discrepancy: video (${video.duration.toFixed(2)}s) differs from captions (${captions.duration.toFixed(2)}s) by ${durationDiscrepancy.toFixed(2)}s`,
+      );
+    }
+  }
+
+  const composition = measureCompositionScore(plan);
+  if (composition.score < 50) {
+    errors.push(
+      `Visual plan composition score is too low (${composition.score}/100)`,
+    );
+  }
+
+  if (plan.world.length === 0) {
+    errors.push("Visual plan contains no world objects");
+  }
+
+  const actionBeats = new Set(plan.timeline.map((action) => action.beatId));
+  for (const beat of content.beats) {
+    if (!actionBeats.has(beat.id)) {
+      errors.push(
+        `Content beat ${beat.id} has no corresponding timeline action`,
+      );
+    }
+  }
+
+  return {
+    valid: errors.length === 0,
+    occupancyRatio: composition.occupancyRatio,
+    durationDiscrepancy,
+    errors,
+  };
+}
+
 export function createVisualQuality(
   groq: StructuredGenerator,
   signal: () => AbortSignal,
@@ -78,7 +139,23 @@ export function createVisualQuality(
     plan: VisualPlan,
     video: RenderedVideo,
     workspace: Workspace,
+    captions?: CaptionTrack,
   ) => {
+    const deterministic = validateDeterministicQuality(
+      video,
+      plan,
+      content,
+      captions,
+    );
+    if (!deterministic.valid) {
+      throw new VisualQualityError(
+        deterministic.errors.map((error) => ({
+          beatId: content.beats[0]?.id ?? "initial",
+          defect: error,
+        })),
+        [50, 50, 50, 50, 50, 50, 50, 50, 50],
+      );
+    }
     const frames = resolve(workspace.path, "quality-frames");
     await mkdir(frames, { recursive: true });
     const interval = Math.max(1, video.duration / 8);

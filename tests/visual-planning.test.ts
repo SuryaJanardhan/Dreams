@@ -8,6 +8,7 @@ import type {
 import {
   assertRepairScope,
   completeVisualPlanActions,
+  measureCompositionScore,
   normalizeGeneratedVisualPlan,
   parsePrimitiveSpec,
   validateVisualPlan,
@@ -551,5 +552,101 @@ test("timeline evaluation preserves objects and interpolates reflow and camera m
   assert.equal(
     focused.objects.find((item) => item.id === "stream")?.visible,
     true,
+  );
+});
+
+test("measureCompositionScore calculates occupancy and penalizes sparse or overflowing layouts", () => {
+  const balancedPlan: VisualPlan = {
+    version: 2,
+    world: [
+      {
+        id: "jwt-token",
+        kind: "token",
+        label: "JWT",
+        detail: "Signed token with payload",
+        semantic: "active",
+        box: { x: 60, y: 160, width: 360, height: 280 },
+      },
+      {
+        id: "api-cluster",
+        kind: "server-cluster",
+        label: "API Servers",
+        detail: "Validates signature locally",
+        semantic: "structure",
+        box: { x: 480, y: 160, width: 360, height: 280 },
+      },
+    ],
+    timeline: [],
+    camera: [],
+    assetIntents: [],
+    proposedPrimitives: [],
+  };
+  const metrics = measureCompositionScore(balancedPlan);
+  assert.ok(metrics.occupancyRatio > 0.15);
+  assert.equal(metrics.score, 100);
+
+  const sparsePlan: VisualPlan = {
+    version: 2,
+    world: [
+      {
+        id: "tiny-box",
+        kind: "token",
+        label: "Tiny",
+        semantic: "active",
+        box: { x: 100, y: 100, width: 90, height: 70 },
+      },
+    ],
+    timeline: [],
+    camera: [],
+    assetIntents: [],
+    proposedPrimitives: [],
+  };
+  const sparseMetrics = measureCompositionScore(sparsePlan);
+  assert.ok(sparseMetrics.occupancyRatio < 0.1);
+  assert.ok(sparseMetrics.score < 80);
+});
+
+test("validateVisualPlan rejects sparse canvas layouts where active objects occupy tiny footprints", () => {
+  const content: ContentPlan = {
+    type: "question",
+    title: "Fixture",
+    narration: "Here is a tiny isolated object.",
+    beats: [{ id: "b1", text: "Here is a tiny isolated object.", purpose: "Demonstrate" }],
+    copies: {
+      youtube: { title: "Fixture", description: "Desc" },
+      instagram: { title: "Fixture", description: "Desc" },
+      facebook: { title: "Fixture", description: "Desc" },
+    },
+    research: { mode: "gemini-best-effort", summary: "Res", sources: [] },
+    grade: 90,
+  };
+  const sparsePlan: VisualPlan = {
+    version: 2,
+    world: [
+      {
+        id: "tiny-object",
+        kind: "token",
+        label: "Tiny",
+        semantic: "active",
+        box: { x: 100, y: 100, width: 90, height: 70 },
+      },
+    ],
+    timeline: [
+      {
+        id: "a1",
+        beatId: "b1",
+        action: "reveal",
+        objectIds: ["tiny-object"],
+        anchor: "Here is a tiny",
+        motion: "soft-enter",
+      },
+    ],
+    camera: [],
+    assetIntents: [],
+    proposedPrimitives: [],
+  };
+  assert.throws(
+    () => validateVisualPlan(sparsePlan, content),
+    /too sparse/,
   );
 });

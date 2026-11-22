@@ -333,6 +333,11 @@ export function gradeContent(
     throw new Error(
       `Narration word count ${words} cannot reasonably fit the selected sixty-second target`,
     );
+  const estimatedSpokenDuration = words / 2.5;
+  if (estimatedSpokenDuration < 32 || estimatedSpokenDuration > 72)
+    throw new Error(
+      `Estimated spoken duration ${estimatedSpokenDuration.toFixed(1)}s derived from word count must stay within 32 to 72 seconds`,
+    );
   let score = 100;
   if (words < 105 || words > 155) score -= 20;
   if (
@@ -344,6 +349,12 @@ export function gradeContent(
     /\*|\[[^\]]+\]|(?:^|\n)\s*(?:hook|gap|value|loop)\s*:/i.test(plan.narration)
   )
     throw new Error("Stage directions or prompt labels are prohibited");
+  if (
+    /(unbelievable|mind-blowing|guaranteed 100%|secret hack)/i.test(
+      plan.narration,
+    )
+  )
+    throw new Error("Unsupported sensationalized claims are prohibited");
   if (new Set(plan.beats.map((beat) => beat.id)).size !== plan.beats.length)
     throw new Error("Duplicate explanation beat IDs");
   if (

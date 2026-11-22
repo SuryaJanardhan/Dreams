@@ -1,5 +1,6 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { copyFile, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { basename, extname, resolve } from "node:path";
 import type { z } from "zod";
 import type { ResearchPacket } from "../domain.js";
 import type { ResearchGenerator, StructuredGenerator } from "./index.js";
@@ -18,16 +19,50 @@ export class LocalFallbackGenerator implements StructuredGenerator, ResearchGene
 
   private async fallback<T>(kind: string, payload: Record<string, unknown>, schema: z.ZodType<T>): Promise<T> {
     const dir = process.env.LOCAL_OUTPUT_DIR || resolve(this.root, "output");
+    const historyDir = resolve(dir, "fallback-history");
     await mkdir(dir, { recursive: true });
+    await mkdir(historyDir, { recursive: true });
+
+    let localImagePath: string | undefined;
+    if (typeof payload.imagePath === "string" && existsSync(payload.imagePath)) {
+      const ext = extname(payload.imagePath) || ".jpg";
+      localImagePath = resolve(dir, `fallback-vision-input${ext}`);
+      await copyFile(payload.imagePath, localImagePath).catch(() => {});
+    }
+
+    const requestBody = {
+      kind,
+      timestamp: new Date().toISOString(),
+      schemaDescription: schema.description ?? "Structured JSON matching Zod schema",
+      ...payload,
+      ...(localImagePath ? { localCopiedImage: localImagePath } : {}),
+    };
+
     const requestPath = resolve(dir, "ai-fallback-request.json");
     const responsePath = resolve(dir, "ai-fallback-response.json");
-    await writeFile(requestPath, JSON.stringify({ kind, ...payload }, null, 2), "utf8");
+    await writeFile(requestPath, JSON.stringify(requestBody, null, 2), "utf8");
+
     for (;;) {
       this.signal().throwIfAborted();
       try {
         const raw = await readFile(responsePath, "utf8");
-        const value = schema.parse(JSON.parse(raw));
+        const parsed = JSON.parse(raw);
+        const value = schema.parse(parsed);
+
+        const timestamp = Date.now();
         await writeFile(resolve(dir, "ai-fallback-consumed.json"), raw, "utf8");
+        await writeFile(
+          resolve(historyDir, `${timestamp}-${kind}-request.json`),
+          JSON.stringify(requestBody, null, 2),
+          "utf8",
+        ).catch(() => {});
+        await writeFile(
+          resolve(historyDir, `${timestamp}-${kind}-response.json`),
+          raw,
+          "utf8",
+        ).catch(() => {});
+
+        await unlink(responsePath).catch(() => {});
         return value;
       } catch (error) {
         if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
