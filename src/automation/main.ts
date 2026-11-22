@@ -21,7 +21,7 @@ import {
 } from "./visual-planning/index.js";
 import { createAssets } from "./assets/index.js";
 import { writePrimitiveReviewArtifacts } from "./primitives/index.js";
-import { createVoice, validateNarrationDuration } from "./voice/index.js";
+import { createVoice, createNeuralVoice, validateNarrationDuration } from "./voice/index.js";
 import { assertAudio } from "./operations/media.js";
 import { createCaptions } from "./captions/index.js";
 import { renderVideo } from "./rendering/index.js";
@@ -170,12 +170,14 @@ function localFixtureVisualPlan(content: ContentPlan): VisualPlan {
     {
       id: "decision-table",
       kind: "table",
-      label: "Choose by tradeoff",
+      label: "Architectural Tradeoffs",
       semantic: "structure",
-      box: { x: 60, y: 280, width: 780, height: 600 },
+      box: { x: 60, y: 260, width: 780, height: 580 },
       rows: [
-        ["JWT", "Scale out; expiry revocation"],
-        ["Session", "Shared state; instant revoke"],
+        ["Dimension", "Sessions", "JWT"],
+        ["State", "Server-Held", "Client-Held"],
+        ["Revocation", "Instant", "Expiry / Denylist"],
+        ["Scaling", "DB Bottleneck", "Stateless"],
       ],
     },
   ];
@@ -390,34 +392,28 @@ export async function main() {
         ? async () => []
         : createAssets(config, http, groq, groq),
       voice: localMode
-        ? async (plan, workspace) => {
-            const path = workspace.file("local-narration.wav");
-            await command(
-              "espeak",
-              ["-v", "en", "-s", "148", "-p", "38", "-a", "175", "-w", path, plan.narration],
-              signal(),
-            );
-            const info = await assertAudio(path, signal());
-            validateNarrationDuration(info.duration);
-            return { path, ...info, source: "fixture-voice" as const };
-          }
+        ? createNeuralVoice(signal)
         : createVoice(config, signal),
       captions: async (plan, narration) => {
         if (localMode && (!config.ASSEMBLYAI_API_KEY || config.ASSEMBLYAI_API_KEY.includes("fixture"))) {
           const rawWords = plan.narration.trim().split(/\s+/);
-          const wordDuration = narration.duration / rawWords.length;
+          const totalWords = Math.max(1, rawWords.length);
           const timedWords = rawWords.map((text, index) => ({
             text,
-            start: Math.round(index * wordDuration * 100) / 100,
-            end: Math.round((index + 0.85) * wordDuration * 100) / 100,
+            start: Math.round(((index * narration.duration) / totalWords) * 100) / 100,
+            end: Math.round((((index + 0.88) * narration.duration) / totalWords) * 100) / 100,
           }));
+          let wordOffset = 0;
+          const beats = plan.beats.map((beat) => {
+            const beatWordCount = beat.text.trim().split(/\s+/).filter(Boolean).length;
+            const bStart = Math.round(((wordOffset * narration.duration) / totalWords) * 100) / 100;
+            wordOffset += beatWordCount;
+            const bEnd = Math.round(((wordOffset * narration.duration) / totalWords) * 100) / 100;
+            return { ...beat, start: bStart, end: bEnd };
+          });
           return {
             words: timedWords,
-            beats: plan.beats.map((beat, bIndex) => {
-              const bStart = (bIndex * narration.duration) / plan.beats.length;
-              const bEnd = ((bIndex + 1) * narration.duration) / plan.beats.length;
-              return { ...beat, start: bStart, end: bEnd };
-            }),
+            beats,
             duration: narration.duration,
             source: "fixture-captions" as const,
           };

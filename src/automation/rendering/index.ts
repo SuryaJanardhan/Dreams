@@ -27,17 +27,34 @@ import {
 
 const css = `
 @font-face{font-family:Diagram;src:url(data:font/ttf;base64,__FONT__)}
-*{box-sizing:border-box}html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#fff;color:#151515;font-family:Diagram,Arial,sans-serif}
-#yellow{position:absolute;left:0;top:80px;width:250px;height:18px;background:#e7c536}#black{position:absolute;left:250px;top:80px;width:76px;height:18px;background:#151515}
-#scene{position:absolute;left:22px;top:100px;width:900px;height:1250px;overflow:hidden;transform:scale(1.15);transform-origin:top left}#camera{position:absolute;inset:0;width:900px;height:1250px;transform-origin:0 0}#connectors{position:absolute;inset:0;width:900px;height:1250px;overflow:visible}#objects{position:absolute;inset:0}
-.connector{fill:none;stroke:#151515;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}.packet{fill:#2878d0;stroke:#151515;stroke-width:3}
-.object{position:absolute;opacity:0;transform-origin:center;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#151515;overflow:hidden;container-type:size}
+*{box-sizing:border-box}html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background-color:#f6f6f4;background-image:radial-gradient(#d3d3cd 1.5px, transparent 1.5px);background-size:28px 28px;color:#151515;font-family:Diagram,Arial,sans-serif}
+#progress-container{position:absolute;left:0;top:0;width:1080px;height:8px;background:rgba(0,0,0,0.08);z-index:99}#progress-bar{height:100%;width:0%;background:#fed034}
+#header-badge{position:absolute;left:36px;top:32px;display:flex;align-items:center;gap:12px;z-index:98}.badge-pill{background:#151515;color:#fed034;font-size:17px;font-weight:800;letter-spacing:1.5px;padding:6px 14px;border-radius:6px;text-transform:uppercase}.badge-sub{color:#666;font-size:16px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase}
+#yellow{position:absolute;left:0;top:80px;width:250px;height:18px;background:#e7c536;display:none}#black{position:absolute;left:250px;top:80px;width:76px;height:18px;background:#151515;display:none}
+#scene{position:absolute;left:22px;top:96px;width:900px;height:1250px;overflow:hidden;transform:scale(1.15);transform-origin:top left}#camera{position:absolute;inset:0;width:900px;height:1250px;transform-origin:0 0}#connectors{position:absolute;inset:0;width:900px;height:1250px;overflow:visible}#objects{position:absolute;inset:0}
+.connector{fill:none;stroke:#151515;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.packet{fill:#2878d0;stroke:#151515;stroke-width:3}
+.object{position:absolute;opacity:0;transform-origin:center;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#151515;overflow:hidden;container-type:size;box-sizing:border-box}
+.card-node{background:#ffffff;border:3.5px solid #151515;border-radius:18px;box-shadow:6px 7px 0 color-mix(in srgb,var(--accent) 30%,rgba(20,20,24,0.12));padding:8px 10px}
+.card-indicator{position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 6px var(--accent)}
+.card-node.focused{border-color:var(--accent);box-shadow:0 0 0 2.5px var(--accent), 8px 10px 0 color-mix(in srgb,var(--accent) 45%,#151515)}
+.card-node .illustration{width:100%;height:calc(100% - 46px);max-height:58%;overflow:visible}
+.card-node .object-label{font-size:clamp(17px,8cqw,28px);line-height:1.12;font-weight:700;white-space:normal;overflow-wrap:anywhere;max-width:100%;max-height:26%;overflow:hidden}
+.card-node .object-detail{font-size:clamp(12px,5.5cqw,19px);line-height:1.15;font-weight:500;margin-top:2px;max-width:100%;max-height:18%;overflow:hidden;color:#444}
 .illustration{width:100%;height:calc(100% - 48px);overflow:visible}.ink{stroke:#151515;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}.no-fill{fill:none}.paper-fill{fill:#fff}.semantic-fill{fill:color-mix(in srgb,var(--accent) 16%,white)}.warning-fill{fill:#e7c536}.accent-fill{fill:var(--accent);stroke:#151515;stroke-width:2}.accent-line{fill:none;stroke:var(--accent);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}.organic-outline{stroke:#151515;stroke-width:3.2;stroke-linejoin:round}
 .object-label{font-size:clamp(22px,11cqw,42px);line-height:1.08;font-weight:700;white-space:normal;overflow-wrap:anywhere;max-width:100%;max-height:42%;overflow:hidden}.object-detail{font-size:clamp(16px,8cqw,28px);line-height:1.12;font-weight:500;margin-top:6px;max-width:100%;overflow:hidden}.free-label{font-size:clamp(22px,12cqw,48px);line-height:1.15;text-align:left;width:100%;overflow-wrap:anywhere;overflow:hidden}
-.designed-card{width:100%;height:100%;background:#fff;border:4px solid #151515;border-radius:18px;overflow:hidden;text-align:left;box-shadow:7px 8px 0 color-mix(in srgb,var(--accent) 28%,white)}.card-heading{background:#151515;color:#fff;padding:14px 18px;font-size:clamp(18px,9cqw,32px);font-weight:700;overflow:hidden}.table-row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-top:3px solid #151515;font-size:clamp(16px,7cqw,28px);overflow:hidden}.table-row span{padding:14px 18px;line-height:1.25;border-right:2px solid #151515;overflow:hidden;overflow-wrap:anywhere}.table-row span:last-child{border:0}.code-card{font-family:monospace}.code-lines{padding:12px;overflow:hidden}.code-line{font-size:clamp(11px,5cqw,21px);line-height:1.35;padding:2px 6px;border-radius:5px;overflow:hidden;text-overflow:ellipsis}.code-line>span{display:inline-block;width:30px;color:#777;margin-right:8px}.code-line.highlighted{background:color-mix(in srgb,var(--accent) 22%,white)}
+.designed-card{width:100%;height:100%;background:#fff;border:3.5px solid #151515;border-radius:18px;overflow:hidden;text-align:left;box-shadow:7px 8px 0 color-mix(in srgb,var(--accent) 28%,white)}
+.card-heading{background:#151515;color:#fed034;padding:12px 18px;font-size:clamp(18px,8.5cqw,30px);font-weight:800;letter-spacing:0.5px;overflow:hidden}
+.table-row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-top:2.5px solid #151515;font-size:clamp(15px,6.5cqw,24px);overflow:hidden;background:#fff}
+.table-row:nth-child(even){background:#f9fafb}
+.table-row[data-row="0"]{background:#f1f5f9;font-weight:700;color:#0f172a}
+.table-row span{padding:12px 16px;line-height:1.24;border-right:2px solid #e2e8f0;overflow:hidden;overflow-wrap:anywhere}
+.table-row span:last-child{border:0}
+.code-card{font-family:monospace}.code-lines{padding:12px;overflow:hidden}.code-line{font-size:clamp(11px,5cqw,21px);line-height:1.35;padding:2px 6px;border-radius:5px;overflow:hidden;text-overflow:ellipsis}.code-line>span{display:inline-block;width:30px;color:#777;margin-right:8px}.code-line.highlighted{background:color-mix(in srgb,var(--accent) 22%,white)}
 .image-frame{width:100%;height:calc(100% - 45px);border:4px solid #151515;border-radius:18px;overflow:hidden;background:#fff}.image-frame img{width:100%;height:calc(100% - 30px);object-fit:contain}.browser-dots{height:30px;padding:3px 10px;text-align:left;background:#f1f1ed;border-bottom:3px solid #151515;font-size:15px}
 .focused .illustration{filter:drop-shadow(0 0 7px rgba(40,120,208,.38))}.focused .object-label{color:#2878d0}
-#captions{position:absolute;left:90px;top:1570px;width:900px;min-height:170px;max-height:260px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;padding:14px 22px;font-size:52px;line-height:1.22;font-weight:700;text-align:center;color:#151515;overflow:hidden}#captions span.active{color:#2878d0}
+#captions{position:absolute;left:80px;top:1560px;width:920px;min-height:160px;max-height:240px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:14px;padding:16px 26px;font-size:46px;line-height:1.24;font-weight:700;text-align:center;color:#e2e8f0;background:rgba(18,20,24,0.94);border:2.5px solid rgba(255,255,255,0.12);border-radius:24px;box-shadow:0 16px 40px rgba(0,0,0,0.35);backdrop-filter:blur(12px);overflow:hidden}
+#captions span{transition:color 0.08s}
+#captions span.active{color:#fed034;text-shadow:0 0 14px rgba(254,208,52,0.65)}
 `;
 
 interface PositionedObject {
@@ -96,7 +113,7 @@ async function setupPage(
     .map((object) => renderObject(object, plan.proposedPrimitives, images))
     .join("");
   await page.setContent(
-    `<style>${css.replace("__FONT__", font.toString("base64"))}</style><div id="yellow"></div><div id="black"></div><div id="scene"><div id="camera"><svg id="connectors"></svg><div id="objects">${objects}</div></div></div><div id="captions"></div>`,
+    `<style>${css.replace("__FONT__", font.toString("base64"))}</style><div id="progress-container"><div id="progress-bar"></div></div><div id="header-badge"><span class="badge-pill">SYSTEM ARCHITECTURE</span><span class="badge-sub">DEEP DIVE</span></div><div id="yellow"></div><div id="black"></div><div id="scene"><div id="camera"><svg id="connectors"></svg><div id="objects">${objects}</div></div></div><div id="captions"></div>`,
   );
   await page.waitForFunction(() =>
     [...document.images].every((image) => image.complete),
@@ -108,9 +125,14 @@ async function setFrame(
   state: FrameState,
   words: CaptionTrack["words"],
   time: number,
+  duration = 60,
 ) {
   await page.evaluate(
-    ({ state, words, time }) => {
+    ({ state, words, time, duration }) => {
+      const progressBar = document.getElementById("progress-bar");
+      if (progressBar && duration > 0) {
+        progressBar.style.width = `${Math.min(100, (time / duration) * 100)}%`;
+      }
       const camera = document.getElementById("camera");
       if (!camera) throw new Error("Missing camera root");
       camera.style.transform = `translate(${state.camera.x}px,${state.camera.y}px) scale(${state.camera.scale})`;
@@ -243,7 +265,7 @@ async function setFrame(
         }),
       );
     },
-    { state, words, time },
+    { state, words, time, duration },
   );
 }
 
@@ -370,7 +392,13 @@ export async function renderVideo(
     let changed = 0;
     for (const time of sampleTimes) {
       const state = evaluateTimelineAt(visualPlan, compiled, time);
-      await setFrame(page, state, captionAt(phrases, time), time);
+      await setFrame(
+        page,
+        state,
+        captionAt(phrases, time),
+        time,
+        narration.duration,
+      );
       const sample = await inspectFrame(page, state);
       if (previous) {
         let difference = 0;
@@ -440,6 +468,7 @@ export async function renderVideo(
           evaluateTimelineAt(visualPlan, compiled, time),
           captionAt(phrases, time),
           time,
+          narration.duration,
         );
         const buffer = await page.screenshot({ type: "png" });
         if (!encoder.stdin.write(buffer))

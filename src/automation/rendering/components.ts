@@ -57,7 +57,8 @@ function shell(object: VisualObject, body: string, extraClass = "") {
 function illustrated(object: VisualObject, inner: string) {
   return shell(
     object,
-    `<svg class="illustration" viewBox="0 0 100 70" aria-hidden="true">${inner}</svg>${label(object)}`,
+    `<div class="card-indicator"></div><svg class="illustration" viewBox="0 0 100 70" aria-hidden="true">${inner}</svg>${label(object)}`,
+    "card-node",
   );
 }
 function table(object: VisualObject) {

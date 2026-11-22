@@ -93,7 +93,7 @@ export class CloudflareAI implements StructuredGenerator, ResearchGenerator {
                 { role: "user", content: prompt },
               ],
               response_format: { type: "json_object" },
-              max_tokens: options.maxCompletionTokens ?? 8192,
+              max_tokens: options.maxCompletionTokens ?? 16384,
             }),
             timeout: 180000,
           },
