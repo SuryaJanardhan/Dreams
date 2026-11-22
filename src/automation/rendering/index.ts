@@ -32,11 +32,11 @@ const css = `
 #header-badge{position:absolute;left:36px;top:32px;display:flex;align-items:center;gap:12px;z-index:98}.badge-pill{background:#151515;color:#fed034;font-size:17px;font-weight:800;letter-spacing:1.5px;padding:6px 14px;border-radius:6px;text-transform:uppercase}.badge-sub{color:#666;font-size:16px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase}
 #yellow{position:absolute;left:0;top:80px;width:250px;height:18px;background:#e7c536;display:none}#black{position:absolute;left:250px;top:80px;width:76px;height:18px;background:#151515;display:none}
 #scene{position:absolute;left:22px;top:96px;width:900px;height:1250px;overflow:hidden;transform:scale(1.15);transform-origin:top left}#camera{position:absolute;inset:0;width:900px;height:1250px;transform-origin:0 0}#connectors{position:absolute;inset:0;width:900px;height:1250px;overflow:visible}#objects{position:absolute;inset:0}
-.connector{fill:none;stroke:#151515;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.packet{fill:#2878d0;stroke:#151515;stroke-width:3}
+.connector{fill:none;stroke:#151515;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.packet{fill:#2878d0;stroke:#151515;stroke-width:3;filter:drop-shadow(0 0 8px rgba(40,120,208,0.75))}
 .object{position:absolute;opacity:0;transform-origin:center;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#151515;overflow:hidden;container-type:size;box-sizing:border-box}
 .card-node{background:#ffffff;border:3.5px solid #151515;border-radius:18px;box-shadow:6px 7px 0 color-mix(in srgb,var(--accent) 30%,rgba(20,20,24,0.12));padding:8px 10px}
-.card-indicator{position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 6px var(--accent)}
-.card-node.focused{border-color:var(--accent);box-shadow:0 0 0 2.5px var(--accent), 8px 10px 0 color-mix(in srgb,var(--accent) 45%,#151515)}
+.card-indicator{position:absolute;top:8px;right:8px;width:12px;height:12px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent),0 0 16px var(--accent)}
+.card-node.focused{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent),0 0 22px color-mix(in srgb,var(--accent) 45%,transparent),8px 10px 0 color-mix(in srgb,var(--accent) 45%,#151515)}
 .card-node .illustration{width:100%;height:calc(100% - 46px);max-height:58%;overflow:visible}
 .card-node .object-label{font-size:clamp(17px,8cqw,28px);line-height:1.12;font-weight:700;white-space:normal;overflow-wrap:anywhere;max-width:100%;max-height:26%;overflow:hidden}
 .card-node .object-detail{font-size:clamp(12px,5.5cqw,19px);line-height:1.15;font-weight:500;margin-top:2px;max-width:100%;max-height:18%;overflow:hidden;color:#444}
@@ -52,9 +52,9 @@ const css = `
 .code-card{font-family:monospace}.code-lines{padding:12px;overflow:hidden}.code-line{font-size:clamp(11px,5cqw,21px);line-height:1.35;padding:2px 6px;border-radius:5px;overflow:hidden;text-overflow:ellipsis}.code-line>span{display:inline-block;width:30px;color:#777;margin-right:8px}.code-line.highlighted{background:color-mix(in srgb,var(--accent) 22%,white)}
 .image-frame{width:100%;height:calc(100% - 45px);border:4px solid #151515;border-radius:18px;overflow:hidden;background:#fff}.image-frame img{width:100%;height:calc(100% - 30px);object-fit:contain}.browser-dots{height:30px;padding:3px 10px;text-align:left;background:#f1f1ed;border-bottom:3px solid #151515;font-size:15px}
 .focused .illustration{filter:drop-shadow(0 0 7px rgba(40,120,208,.38))}.focused .object-label{color:#2878d0}
-#captions{position:absolute;left:80px;top:1560px;width:920px;min-height:160px;max-height:240px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:14px;padding:16px 26px;font-size:46px;line-height:1.24;font-weight:700;text-align:center;color:#e2e8f0;background:rgba(18,20,24,0.94);border:2.5px solid rgba(255,255,255,0.12);border-radius:24px;box-shadow:0 16px 40px rgba(0,0,0,0.35);backdrop-filter:blur(12px);overflow:hidden}
-#captions span{transition:color 0.08s}
-#captions span.active{color:#fed034;text-shadow:0 0 14px rgba(254,208,52,0.65)}
+#captions{position:absolute;left:50px;top:1540px;width:980px;min-height:140px;max-height:260px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 16px;padding:8px;font-size:50px;line-height:1.24;font-weight:800;text-align:center;color:#1e293b;overflow:hidden}
+#captions span{display:inline-block;padding:2px 8px;border-radius:8px;transition:color 0.08s;color:#334155}
+#captions span.active{color:#111827;background:#fed034;border-radius:8px;box-shadow:0 3px 12px rgba(254,208,52,0.6);font-weight:900;transform:scale(1.08)}
 `;
 
 interface PositionedObject {
@@ -148,13 +148,25 @@ async function setFrame(
           object.internal?.action === "settle"
             ? Math.sin(object.internal.progress * Math.PI) * 0.018
             : 0;
+        const enterY = (1 - object.opacity) * 28;
+        const floatY =
+          object.visible && object.opacity > 0.8
+            ? Math.sin(time * 2.2 + object.box.x * 0.012) * 3
+            : 0;
+        const focusPulse =
+          object.focus > 0.35 ? 1 + Math.sin(time * 3.5) * 0.02 : 1;
+        const springPop =
+          object.opacity > 0 && object.opacity < 1
+            ? Math.sin(object.opacity * Math.PI) * 0.05
+            : 0;
+        const scale = (object.scale + settle + springPop) * focusPulse;
         Object.assign(node.style, {
           left: `${object.box.x}px`,
           top: `${object.box.y}px`,
           width: `${object.box.width}px`,
           height: `${object.box.height}px`,
           opacity: object.visible ? String(object.opacity) : "0",
-          transform: `translateY(${(1 - object.opacity) * 18}px) scale(${object.scale + settle})`,
+          transform: `translateY(${enterY + floatY}px) scale(${scale})`,
         });
         node.dataset.focus = String(object.focus);
         node.dataset.semantic = object.semantic;
@@ -227,31 +239,47 @@ async function setFrame(
           `M ${x1} ${y1} C ${control1X} ${control1Y}, ${control2X} ${control2Y}, ${x2} ${y2}`,
         );
         path.setAttribute("pathLength", "1");
-        path.setAttribute("stroke-dasharray", "1");
-        path.setAttribute("stroke-dashoffset", String(1 - connector.progress));
+        if (connector.progress < 1) {
+          path.setAttribute("stroke-dasharray", "1");
+          path.setAttribute("stroke-dashoffset", String(1 - connector.progress));
+        } else {
+          path.setAttribute("stroke-dasharray", "0.06 0.04");
+          path.setAttribute("stroke-dashoffset", String(-((time * 0.22) % 1)));
+        }
         svg.append(path);
-        if (connector.packetProgress !== undefined) {
-          const p = connector.packetProgress;
-          const inverse = 1 - p;
-          const packetX =
-            inverse ** 3 * x1 +
-            3 * inverse ** 2 * p * control1X +
-            3 * inverse * p ** 2 * control2X +
-            p ** 3 * x2;
-          const packetY =
-            inverse ** 3 * y1 +
-            3 * inverse ** 2 * p * control1Y +
-            3 * inverse * p ** 2 * control2Y +
-            p ** 3 * y2;
-          const packet = document.createElementNS(
-            "http://www.w3.org/2000/svg",
-            "circle",
-          );
-          packet.setAttribute("class", "packet");
-          packet.setAttribute("r", "12");
-          packet.setAttribute("cx", String(packetX));
-          packet.setAttribute("cy", String(packetY));
-          svg.append(packet);
+        if (
+          connector.packetProgress !== undefined ||
+          connector.action === "transfer"
+        ) {
+          const packetOffsets =
+            connector.action === "transfer" ? [0, 0.5] : [0];
+          for (const offset of packetOffsets) {
+            const rawP =
+              connector.action === "transfer"
+                ? (time * 1.35 + offset) % 1
+                : connector.packetProgress ?? 0;
+            const p = Math.max(0, Math.min(1, rawP));
+            const inverse = 1 - p;
+            const packetX =
+              inverse ** 3 * x1 +
+              3 * inverse ** 2 * p * control1X +
+              3 * inverse * p ** 2 * control2X +
+              p ** 3 * x2;
+            const packetY =
+              inverse ** 3 * y1 +
+              3 * inverse ** 2 * p * control1Y +
+              3 * inverse * p ** 2 * control2Y +
+              p ** 3 * y2;
+            const packet = document.createElementNS(
+              "http://www.w3.org/2000/svg",
+              "circle",
+            );
+            packet.setAttribute("class", "packet");
+            packet.setAttribute("r", "12");
+            packet.setAttribute("cx", String(packetX));
+            packet.setAttribute("cy", String(packetY));
+            svg.append(packet);
+          }
         }
       }
       const captions = document.getElementById("captions");
