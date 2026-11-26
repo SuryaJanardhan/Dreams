@@ -1,19 +1,26 @@
 import React, { useEffect, useState } from 'react';
 import { marketingApi } from '../../services/marketingApi';
 import {
-  BarChart3,
-  TrendingUp,
   AlertTriangle,
   CheckCircle2,
   Sparkles,
   RefreshCw,
-  ArrowUpRight,
-  ShieldAlert,
+  BarChart3,
 } from 'lucide-react';
 
+interface AuditReport {
+  whatWorked: string[];
+  whatFailed: string[];
+  hypothesizedCauses: string[];
+  repeatPatterns: string[];
+  stopPatterns: string[];
+  nextTestRecommendations: string[];
+  platformComparisonInsights: string;
+}
+
 export const AnalyticsView: React.FC = () => {
-  const [data, setData] = useState<any>(null);
-  const [auditReport, setAuditReport] = useState<any>(null);
+  const [data, setData] = useState<any[]>([]);
+  const [auditReport, setAuditReport] = useState<AuditReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [auditing, setAuditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +30,7 @@ export const AnalyticsView: React.FC = () => {
       setLoading(true);
       setError(null);
       const res = await marketingApi.getAnalytics();
-      setData(res.performance);
+      setData(res.performance || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -49,6 +56,8 @@ export const AnalyticsView: React.FC = () => {
     }
   };
 
+  const maxViews = Math.max(1, ...data.map((d) => Number(d.views || 0)));
+
   return (
     <div className="flex-1 overflow-y-auto p-6 space-y-6">
       {/* Top Banner */}
@@ -61,7 +70,7 @@ export const AnalyticsView: React.FC = () => {
             </span>
           </div>
           <p className="text-xs text-zinc-400 mt-1 max-w-xl">
-            Algorithmic post-mortems identifying why top content succeeded and why underperforming content stalled, feeding feedback directly into future ideation.
+            Algorithmic post-mortems distinguishing verified metrics from AI hypotheses on why top reels succeeded or stalled.
           </p>
         </div>
 
@@ -93,13 +102,55 @@ export const AnalyticsView: React.FC = () => {
         </div>
       )}
 
+      {/* Visual Comparison Chart */}
+      {data.length > 0 && (
+        <div className="p-5 rounded-xl bg-zinc-900/70 border border-zinc-800 space-y-4">
+          <div className="flex items-center gap-2">
+            <BarChart3 size={16} className="text-indigo-400" />
+            <h2 className="text-sm font-semibold text-white">Views vs Retention Comparison</h2>
+          </div>
+          <div className="space-y-3">
+            {data.map((item, idx) => {
+              const viewsPct = Math.round(((item.views || 0) / maxViews) * 100);
+              const retentionPct = Math.min(100, Math.round(item.retentionPercent || 0));
+              return (
+                <div key={item.contentId || idx} className="space-y-1 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-white font-medium truncate max-w-md">
+                      {item.title} ({item.platform})
+                    </span>
+                    <span className="font-mono text-zinc-400">
+                      {(item.views || 0).toLocaleString()} views | {retentionPct}% retention
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="h-2 rounded-full bg-zinc-950 overflow-hidden">
+                      <div
+                        className="h-full bg-indigo-500 rounded-full transition-all"
+                        style={{ width: `${viewsPct}%` }}
+                      />
+                    </div>
+                    <div className="h-2 rounded-full bg-zinc-950 overflow-hidden">
+                      <div
+                        className="h-full bg-emerald-500 rounded-full transition-all"
+                        style={{ width: `${retentionPct}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Audit Report Drawer / Result */}
       {auditReport && (
         <div className="p-5 rounded-xl bg-zinc-900/90 border border-indigo-500/30 shadow-xl space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-indigo-300 text-xs font-semibold">
               <CheckCircle2 size={16} className="text-emerald-400" />
-              <span>Algorithmic Performance Audit Complete</span>
+              <span>Algorithmic Performance Audit Report</span>
             </div>
             <button
               onClick={() => setAuditReport(null)}
@@ -113,21 +164,43 @@ export const AnalyticsView: React.FC = () => {
             <div className="p-4 rounded-lg bg-zinc-950 border border-zinc-800 space-y-2">
               <div className="font-semibold text-emerald-400 flex items-center gap-1.5">
                 <CheckCircle2 size={14} />
-                <span>What Succeeded (Top Drivers)</span>
+                <span>What Succeeded (Measured Drivers)</span>
               </div>
-              <p className="text-zinc-300 leading-relaxed">
-                {auditReport.whatWorked || 'High retention on fast-paced architectural breakdowns with direct visual diagrams in the first 2 seconds.'}
-              </p>
+              <ul className="space-y-1 text-zinc-300 list-disc pl-4">
+                {(auditReport.whatWorked || []).map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
             </div>
 
             <div className="p-4 rounded-lg bg-zinc-950 border border-zinc-800 space-y-2">
               <div className="font-semibold text-amber-400 flex items-center gap-1.5">
                 <AlertTriangle size={14} />
-                <span>What Stalled (Drop-Off Causes)</span>
+                <span>What Stalled (Observed Risks)</span>
               </div>
-              <p className="text-zinc-300 leading-relaxed">
-                {auditReport.whatFailed || 'Generic AI voice intros ("In this video...") correlated with a 42% drop in viewer retention within 3 seconds.'}
-              </p>
+              <ul className="space-y-1 text-zinc-300 list-disc pl-4">
+                {(auditReport.whatFailed || []).map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="p-4 rounded-lg bg-zinc-950 border border-zinc-800 space-y-2">
+              <div className="font-semibold text-indigo-400">Patterns to Repeat</div>
+              <ul className="space-y-1 text-zinc-300 list-disc pl-4">
+                {(auditReport.repeatPatterns || []).map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="p-4 rounded-lg bg-zinc-950 border border-zinc-800 space-y-2">
+              <div className="font-semibold text-purple-400">Recommended Next Tests (AI Hypotheses)</div>
+              <ul className="space-y-1 text-zinc-300 list-disc pl-4">
+                {(auditReport.nextTestRecommendations || []).map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
             </div>
           </div>
         </div>
@@ -151,31 +224,30 @@ export const AnalyticsView: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/60 font-sans">
-              {Array.isArray(data) &&
-                data.map((item, i) => (
-                  <tr key={item.contentId || i} className="hover:bg-zinc-800/30 transition-colors">
-                    <td className="py-3 px-3">
-                      <div className="font-medium text-white">{item.title}</div>
-                      <div className="text-[10px] font-mono text-zinc-400 uppercase mt-0.5">
-                        {item.platform}
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 font-mono font-medium">{item.views?.toLocaleString()}</td>
-                    <td className="py-3 px-3 font-mono text-indigo-400 font-semibold">{item.retentionPercent}%</td>
-                    <td className="py-3 px-3 font-mono text-emerald-400 font-semibold">{item.engagementRate}%</td>
-                    <td className="py-3 px-3 font-mono">{item.likes?.toLocaleString()}</td>
-                    <td className="py-3 px-3 font-mono">{item.shares?.toLocaleString()}</td>
-                    <td className="py-3 px-3">
-                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono uppercase ${
-                        item.retentionPercent > 65
-                          ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                          : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
-                      }`}>
-                        {item.retentionPercent > 65 ? 'High Performer' : 'Needs Hook Revision'}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
+              {data.map((item, i) => (
+                <tr key={item.contentId || i} className="hover:bg-zinc-800/30 transition-colors">
+                  <td className="py-3 px-3">
+                    <div className="font-medium text-white">{item.title}</div>
+                    <div className="text-[10px] font-mono text-zinc-400 uppercase mt-0.5">
+                      {item.platform}
+                    </div>
+                  </td>
+                  <td className="py-3 px-3 font-mono font-medium">{item.views?.toLocaleString()}</td>
+                  <td className="py-3 px-3 font-mono text-indigo-400 font-semibold">{item.retentionPercent}%</td>
+                  <td className="py-3 px-3 font-mono text-emerald-400 font-semibold">{item.engagementRate}%</td>
+                  <td className="py-3 px-3 font-mono">{item.likes?.toLocaleString()}</td>
+                  <td className="py-3 px-3 font-mono">{item.shares?.toLocaleString()}</td>
+                  <td className="py-3 px-3">
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono uppercase ${
+                      item.retentionPercent > 65
+                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                        : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                    }`}>
+                      {item.retentionPercent > 65 ? 'High Performer' : 'Needs Hook Revision'}
+                    </span>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

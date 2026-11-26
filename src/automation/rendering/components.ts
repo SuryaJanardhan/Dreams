@@ -173,32 +173,32 @@ export function renderObject(
     case "server":
       return illustrated(
         object,
-        `<rect class="semantic-fill ink" x="24" y="12" width="52" height="48" rx="7"/><path class="ink no-fill" d="M31 25h29M31 36h29M31 47h29"/><circle class="accent-fill service-light" cx="68" cy="25" r="3"/><circle class="warning-fill ink" cx="68" cy="36" r="3"/>`,
+        `<rect class="semantic-fill ink" x="24" y="12" width="52" height="48" rx="7"/><path class="ink no-fill" d="M31 25h29M31 36h29M31 47h29"/><circle class="accent-fill service-light" data-led="0" cx="68" cy="25" r="3"/><circle class="warning-fill ink service-light" data-led="1" cx="68" cy="36" r="3"/><circle class="semantic-fill ink service-light" data-led="2" cx="68" cy="47" r="3"/>`,
       );
     case "server-cluster":
       return illustrated(
         object,
-        `<rect class="semantic-fill ink" x="13" y="18" width="31" height="39" rx="5"/><rect class="semantic-fill ink" x="56" y="18" width="31" height="39" rx="5"/><path class="ink no-fill" d="M19 29h14M19 40h14M62 29h14M62 40h14M44 38h12"/><circle class="accent-fill" cx="36" cy="29" r="2.5"/><circle class="accent-fill" cx="79" cy="29" r="2.5"/>`,
+        `<rect class="semantic-fill ink" x="13" y="18" width="31" height="39" rx="5"/><rect class="semantic-fill ink" x="56" y="18" width="31" height="39" rx="5"/><path class="ink no-fill" d="M19 29h14M19 40h14M62 29h14M62 40h14"/><path class="accent-line cluster-link" d="M44 38h12"/><circle class="accent-fill service-light" data-led="0" cx="36" cy="29" r="2.5"/><circle class="accent-fill service-light" data-led="1" cx="79" cy="29" r="2.5"/><circle class="warning-fill ink service-light" data-led="2" cx="36" cy="40" r="2.5"/>`,
       );
     case "cache":
       return illustrated(
         object,
-        `<rect class="semantic-fill ink" x="22" y="17" width="56" height="40" rx="8"/><path class="ink no-fill" d="M31 29h38M31 39h27"/><path class="accent-line" d="M25 12v6M38 12v6M51 12v6M64 12v6M77 12v6M25 57v6M38 57v6M51 57v6M64 57v6M77 57v6"/>`,
+        `<rect class="semantic-fill ink" x="22" y="17" width="56" height="40" rx="8"/><path class="ink no-fill" d="M31 29h38M31 39h27"/><path class="accent-line cache-pin" data-pin="0" d="M25 12v6M25 57v6"/><path class="accent-line cache-pin" data-pin="1" d="M38 12v6M38 57v6"/><path class="accent-line cache-pin" data-pin="2" d="M51 12v6M51 57v6"/><path class="accent-line cache-pin" data-pin="3" d="M64 12v6M64 57v6"/><path class="accent-line cache-pin" data-pin="4" d="M77 12v6M77 57v6"/>`,
       );
     case "load-balancer":
       return illustrated(
         object,
-        `<path class="semantic-fill ink" d="m50 15 20 20-20 20-20-20Z"/><path class="ink no-fill" d="M8 35h22M70 35h14M70 35l14-14M70 35l14 14"/><circle class="accent-fill" cx="50" cy="35" r="5"/>`,
+        `<path class="semantic-fill ink" d="m50 15 20 20-20 20-20-20Z"/><path class="ink no-fill" d="M8 35h22M70 35h14M70 35l14-14M70 35l14 14"/><circle class="accent-fill lb-core" cx="50" cy="35" r="5"/>`,
       );
     case "token":
       return illustrated(
         object,
-        `<rect class="semantic-fill ink" x="18" y="20" width="64" height="31" rx="8"/><circle class="accent-fill" cx="34" cy="35" r="7"/><path class="ink no-fill" d="M47 31h25M47 40h17"/>`,
+        `<rect class="semantic-fill ink" x="18" y="20" width="64" height="31" rx="8"/><circle class="accent-fill token-seal" cx="34" cy="35" r="7"/><path class="ink no-fill" d="M47 31h25M47 40h17"/>`,
       );
     case "repository":
       return illustrated(
         object,
-        `<path class="ink no-fill" d="M32 17v35M32 28h29v15"/><circle class="semantic-fill ink" cx="32" cy="17" r="6"/><circle class="semantic-fill ink" cx="32" cy="53" r="6"/><circle class="accent-fill" cx="61" cy="44" r="6"/>`,
+        `<path class="ink no-fill" d="M32 17v35M32 28h29v15"/><circle class="semantic-fill ink" cx="32" cy="17" r="6"/><circle class="semantic-fill ink" cx="32" cy="53" r="6"/><circle class="accent-fill pulse-node" cx="61" cy="44" r="6"/>`,
       );
     case "pipeline":
       return illustrated(
@@ -206,7 +206,7 @@ export function renderObject(
         `<path class="accent-line" d="M19 36h62"/>${[22, 41, 60, 79]
           .map(
             (x, index) =>
-              `<circle class="${index === 3 ? "accent-fill" : "semantic-fill ink"}" cx="${x}" cy="36" r="7"/>`,
+              `<circle class="pipeline-stage ${index === 3 ? "accent-fill" : "semantic-fill ink"}" data-stage="${index}" cx="${x}" cy="36" r="7"/>`,
           )
           .join("")}`,
       );
@@ -218,27 +218,27 @@ export function renderObject(
     case "virtual-machine":
       return illustrated(
         object,
-        `<rect class="semantic-fill ink" x="15" y="13" width="70" height="47" rx="8"/><rect class="paper-fill ink" x="27" y="24" width="46" height="25" rx="4"/><circle class="accent-fill" cx="77" cy="20" r="3"/>`,
+        `<rect class="semantic-fill ink" x="15" y="13" width="70" height="47" rx="8"/><rect class="paper-fill ink" x="27" y="24" width="46" height="25" rx="4"/><circle class="accent-fill service-light" data-led="0" cx="77" cy="20" r="3"/>`,
       );
     case "terminal":
       return illustrated(
         object,
-        `<rect class="semantic-fill ink" x="13" y="15" width="74" height="45" rx="7"/><path class="accent-line" d="m24 31 8 6-8 6M39 44h21"/>`,
+        `<rect class="semantic-fill ink" x="13" y="15" width="74" height="45" rx="7"/><path class="accent-line" d="m24 31 8 6-8 6M39 44h16"/><rect class="accent-fill terminal-cursor" x="58" y="38" width="6" height="8" rx="1"/>`,
       );
     case "phone":
       return illustrated(
         object,
-        `<rect class="semantic-fill ink" x="34" y="8" width="32" height="55" rx="8"/><path class="ink no-fill" d="M43 14h14"/><circle class="accent-fill" cx="50" cy="56" r="3"/>`,
+        `<rect class="semantic-fill ink" x="34" y="8" width="32" height="55" rx="8"/><path class="ink no-fill" d="M43 14h14"/><circle class="accent-fill pulse-node" cx="50" cy="56" r="3"/>`,
       );
     case "decision":
       return illustrated(
         object,
-        `<path class="semantic-fill ink" d="m50 12 29 23-29 23-29-23Z"/><path class="accent-line" d="M43 27c1-8 14-8 14 0 0 6-7 6-7 12M50 47h.1"/>`,
+        `<path class="semantic-fill ink decision-diamond" d="m50 12 29 23-29 23-29-23Z"/><path class="accent-line" d="M43 27c1-8 14-8 14 0 0 6-7 6-7 12M50 47h.1"/>`,
       );
     case "api":
       return illustrated(
         object,
-        `<path class="semantic-fill ink" d="M35 20h30l10 16-10 16H35L25 36Z"/><path class="ink no-fill" d="M8 36h17M75 36h17"/><circle class="accent-fill" cx="50" cy="36" r="6"/>`,
+        `<path class="semantic-fill ink" d="M35 20h30l10 16-10 16H35L25 36Z"/><path class="ink no-fill" d="M8 36h17M75 36h17"/><circle class="accent-fill pulse-node" cx="50" cy="36" r="6"/>`,
       );
     case "lock":
       return illustrated(

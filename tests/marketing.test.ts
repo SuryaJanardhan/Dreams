@@ -101,10 +101,115 @@ test("Marketing REST API serves overview, brand, and video status endpoints", as
       assert.equal(vidRes.status, 200);
       const vidData = await vidRes.json();
       assert.equal(typeof vidData.videoExists, "boolean");
+
+      // Test /api/social/accounts
+      const socialRes = await fetch(`http://localhost:${port}/api/social/accounts`);
+      assert.equal(socialRes.status, 200);
+      const socialData = await socialRes.json();
+      assert.equal(socialData.accounts.length, 3);
+
+      // Test /api/settings/providers & AI telemetry aggregation
+      store.recordAIUsage({
+        provider: "Google Gemini",
+        model: "gemini-2.5-flash",
+        estimatedTokens: 1200,
+        durationMs: 450,
+        estimatedCostUsd: 0.0042,
+        status: "success",
+      });
+      const settingsRes = await fetch(`http://localhost:${port}/api/settings/providers`);
+      assert.equal(settingsRes.status, 200);
+      const settingsData = await settingsRes.json();
+      assert.equal(settingsData.providers.length, 3);
+      assert.equal(settingsData.recentUsage.length, 1);
+
+      // Test /api/jobs and cancellation
+      const job = store.createJob("test-job", { foo: "bar" }, "strategist");
+      const jobsRes = await fetch(`http://localhost:${port}/api/jobs`);
+      assert.equal(jobsRes.status, 200);
+      const jobsData = await jobsRes.json();
+      assert.equal(jobsData.jobs.length, 1);
+
+      const cancelRes = await fetch(`http://localhost:${port}/api/jobs/${job.id}/cancel`, {
+        method: "POST",
+      });
+      assert.equal(cancelRes.status, 200);
+      const cancelled = await cancelRes.json();
+      assert.equal(cancelled.status, "cancelled");
+
+      // Test HITL script editing via PATCH /api/scripts/:ideaId
+      const ideaId = store.getIdeas()[0]!.id;
+      store.saveScript({
+        id: "script-1",
+        ideaId,
+        title: "Sample",
+        hook: "Why?",
+        versions: {
+          fifteenSeconds: { text: "Short draft", visualNotes: "v1", wordCount: 2 },
+          thirtySeconds: { text: "Medium draft", visualNotes: "v2", wordCount: 2 },
+          sixtySeconds: { text: "Long draft", visualNotes: "v3", wordCount: 2 },
+        },
+        callToAction: "Follow",
+        authenticityScore: 90,
+        readingGradeLevel: "Grade 7",
+        createdAt: new Date().toISOString(),
+      });
+      const patchScriptRes = await fetch(`http://localhost:${port}/api/scripts/${ideaId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          version: "thirtySeconds",
+          text: "Edited human-reviewed thirty second narration script.",
+        }),
+      });
+      assert.equal(patchScriptRes.status, 200);
+      const patchedScript = await patchScriptRes.json();
+      assert.equal(patchedScript.versions.thirtySeconds.wordCount, 6);
     } finally {
       server.close();
     }
   } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test("Marketing API enforces DASHBOARD_API_TOKEN when configured", async () => {
+  const tempDir = mkdtempSync(join(tmpdir(), "dreams-marketing-auth-test-"));
+  const previousToken = process.env.DASHBOARD_API_TOKEN;
+  process.env.DASHBOARD_API_TOKEN = "secret-operator-token";
+  try {
+    const store = new MarketingStore(tempDir);
+    const app = createMarketingApp(store);
+    const server = app.listen(0);
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("Invalid address");
+    const port = address.port;
+
+    try {
+      const denied = await fetch(`http://localhost:${port}/api/brand`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Unauthorized Change" }),
+      });
+      assert.equal(denied.status, 401);
+
+      const allowed = await fetch(`http://localhost:${port}/api/brand`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          "x-dashboard-token": "secret-operator-token",
+        },
+        body: JSON.stringify({ name: "Authorized Studio" }),
+      });
+      assert.equal(allowed.status, 200);
+      const data = await allowed.json();
+      assert.equal(data.name, "Authorized Studio");
+    } finally {
+      server.close();
+    }
+  } finally {
+    if (previousToken === undefined) delete process.env.DASHBOARD_API_TOKEN;
+    else process.env.DASHBOARD_API_TOKEN = previousToken;
     rmSync(tempDir, { recursive: true, force: true });
   }
 });

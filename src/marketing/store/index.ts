@@ -14,7 +14,36 @@ import type {
   AgentActivity,
   MarketingOverviewMetrics,
   AgentRole,
+  QualityReport,
 } from "../types.js";
+
+export interface MarketingJob {
+  id: string;
+  type: string;
+  agentRole?: string;
+  status: "pending" | "running" | "completed" | "failed" | "cancelled";
+  input: unknown;
+  output?: unknown;
+  error?: string;
+  retryCount?: number;
+  cancelRequested?: boolean;
+  checkpoints?: Record<string, unknown>;
+  logs?: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AIUsageRecord {
+  id: string;
+  provider: string;
+  model: string;
+  estimatedTokens: number;
+  durationMs: number;
+  estimatedCostUsd: number;
+  status: "success" | "failed";
+  error?: string;
+  timestamp: string;
+}
 
 export interface MarketingStoreData {
   brand: BrandIdentity;
@@ -22,21 +51,14 @@ export interface MarketingStoreData {
   ideas: ContentIdea[];
   scripts: Record<string, MultiLengthScript>;
   creativeDirections: Record<string, CreativeDirection>;
+  qaReports?: Record<string, QualityReport>;
   schedule: ScheduledPost[];
   feedback: AudienceFeedback[];
   performance: ContentPerformance[];
   experiments: GrowthExperiment[];
   activities: AgentActivity[];
-  jobs: Array<{
-    id: string;
-    type: string;
-    status: "pending" | "running" | "completed" | "failed" | "cancelled";
-    input: unknown;
-    output?: unknown;
-    error?: string;
-    createdAt: string;
-    updatedAt: string;
-  }>;
+  jobs: MarketingJob[];
+  aiUsage?: AIUsageRecord[];
 }
 
 const defaultBrand: BrandIdentity = {
@@ -132,7 +154,7 @@ export class MarketingStore {
           title: "JWT Authentication vs Server-Side Sessions",
           targetAudience: "Backend engineers building scalable APIs",
           mainMessage: "Stateless tokens scale easily across edge services but complicate instant revocation compared to centralized session stores.",
-          format: "comparison",
+          format: "educational",
           hook: "Why do senior backend engineers still choose server sessions over JWTs?",
           audienceValue: "Gives engineers clear criteria for picking the right authentication strategy without cargo-culting.",
           originalityScore: 88,
@@ -269,6 +291,10 @@ export class MarketingStore {
   }
 
   // Script Accessors
+  getScripts(): MultiLengthScript[] {
+    return Object.values(this.data.scripts);
+  }
+
   getScript(ideaId: string): MultiLengthScript | undefined {
     return this.data.scripts[ideaId];
   }
@@ -276,6 +302,39 @@ export class MarketingStore {
   saveScript(script: MultiLengthScript): void {
     this.data.scripts[script.ideaId] = script;
     this.save();
+  }
+
+  updateScriptVersion(
+    ideaId: string,
+    version: "fifteenSeconds" | "thirtySeconds" | "sixtySeconds",
+    text: string,
+  ): MultiLengthScript | null {
+    const script = this.data.scripts[ideaId];
+    if (!script) return null;
+    const words = text.trim().split(/\s+/).filter(Boolean).length;
+    script.versions[version] = {
+      ...script.versions[version],
+      text,
+      wordCount: words,
+    };
+    this.save();
+    return script;
+  }
+
+  // Creative Direction Accessors
+  getCreativeDirection(scriptId: string): CreativeDirection | undefined {
+    return this.data.creativeDirections[scriptId];
+  }
+
+  // QA Report Accessors
+  saveQAReport(report: QualityReport): void {
+    if (!this.data.qaReports) this.data.qaReports = {};
+    this.data.qaReports[report.contentId] = report;
+    this.save();
+  }
+
+  getQAReport(contentId: string): QualityReport | undefined {
+    return this.data.qaReports?.[contentId];
   }
 
   // Calendar Schedule Accessors
@@ -376,7 +435,9 @@ export class MarketingStore {
     const totalLikes = this.data.performance.reduce((acc, p) => acc + p.likes, 0);
     const totalComments = this.data.performance.reduce((acc, p) => acc + p.comments, 0);
     const totalShares = this.data.performance.reduce((acc, p) => acc + p.shares, 0);
-    const totalCost = this.data.performance.reduce((acc, p) => acc + (p.costEstimateUsd || 0), 0);
+    const perfCost = this.data.performance.reduce((acc, p) => acc + (p.costEstimateUsd || 0), 0);
+    const llmCost = (this.data.aiUsage || []).reduce((acc, u) => acc + (u.estimatedCostUsd || 0), 0);
+    const totalCost = perfCost + llmCost;
     const avgEngagement = this.data.performance.length > 0
       ? this.data.performance.reduce((acc, p) => acc + p.engagementRate, 0) / this.data.performance.length
       : 0;
@@ -397,27 +458,55 @@ export class MarketingStore {
       totalComments,
       totalShares,
       audienceGrowthRatePercent: 12.4,
-      estimatedCostUsd: Math.round(totalCost * 100) / 100,
+      estimatedCostUsd: Math.round(totalCost * 10000) / 10000,
       activeAgentsCount: 10,
     };
   }
 
+  // AI Telemetry Accessors
+  recordAIUsage(record: Omit<AIUsageRecord, "id" | "timestamp">): AIUsageRecord {
+    if (!this.data.aiUsage) this.data.aiUsage = [];
+    const entry: AIUsageRecord = {
+      ...record,
+      id: randomUUID(),
+      timestamp: new Date().toISOString(),
+    };
+    this.data.aiUsage.unshift(entry);
+    if (this.data.aiUsage.length > 300) {
+      this.data.aiUsage = this.data.aiUsage.slice(0, 300);
+    }
+    this.save();
+    return entry;
+  }
+
+  getAIUsage(limit = 50): AIUsageRecord[] {
+    return (this.data.aiUsage || []).slice(0, limit);
+  }
+
   // Job Queue Accessors
-  createJob(type: string, input: unknown) {
-    const job = {
+  createJob(type: string, input: unknown, agentRole?: string): MarketingJob {
+    const job: MarketingJob = {
       id: randomUUID(),
       type,
-      status: "pending" as const,
+      ...(agentRole ? { agentRole } : {}),
+      status: "pending",
       input,
+      retryCount: 0,
+      cancelRequested: false,
+      checkpoints: {},
+      logs: [],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
     this.data.jobs.unshift(job);
+    if (this.data.jobs.length > 100) {
+      this.data.jobs = this.data.jobs.slice(0, 100);
+    }
     this.save();
     return job;
   }
 
-  updateJob(id: string, updates: Partial<(typeof this.data.jobs)[number]>) {
+  updateJob(id: string, updates: Partial<MarketingJob>): MarketingJob | null {
     const job = this.data.jobs.find((j) => j.id === id);
     if (!job) return null;
     Object.assign(job, updates, { updatedAt: new Date().toISOString() });
@@ -425,7 +514,20 @@ export class MarketingStore {
     return job;
   }
 
-  getJobs() {
+  cancelJob(id: string): MarketingJob | null {
+    const job = this.data.jobs.find((j) => j.id === id);
+    if (!job) return null;
+    job.cancelRequested = true;
+    if (job.status === "pending" || job.status === "running") {
+      job.status = "cancelled";
+      job.logs = [...(job.logs || []), "Job cancelled by operator."];
+    }
+    job.updatedAt = new Date().toISOString();
+    this.save();
+    return job;
+  }
+
+  getJobs(): MarketingJob[] {
     return this.data.jobs;
   }
 }

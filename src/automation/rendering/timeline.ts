@@ -31,6 +31,16 @@ export interface ObjectFrameState {
   semantic: SemanticColor;
   accent: string;
   detail?: string | undefined;
+  actionState?:
+    | "idle"
+    | "entering"
+    | "focused"
+    | "failing"
+    | "succeeding"
+    | "expiring"
+    | "exiting"
+    | undefined;
+  actionProgress?: number | undefined;
   internal?:
     | {
         action: TimelineAction["action"];
@@ -341,11 +351,13 @@ export function evaluateTimelineAt(
         id: object.id,
         visible: false,
         opacity: 0,
-        scale: 0.96,
+        scale: 0.82,
         focus: 0,
         box: object.box,
         semantic: object.semantic,
         accent: semanticColors[object.semantic],
+        actionState: "idle" as const,
+        actionProgress: 0,
         ...(object.detail === undefined ? {} : { detail: object.detail }),
       },
     ]),
@@ -362,20 +374,42 @@ export function evaluateTimelineAt(
     if (["create", "reveal", "draw"].includes(action.action))
       for (const state of targets) {
         state.visible = true;
-        state.opacity = Math.max(state.opacity, progress);
-        state.scale = interpolate(0.96, 1, progress);
+        const clampedRaw = clamp(raw);
+        // Smooth spring overshoot during reveal: rises slightly above 1.0 around 70% then settles at 1.0
+        const back = 1.45;
+        const shifted = clampedRaw - 1;
+        const springScale = 1 + (back + 1) * shifted ** 3 + back * shifted ** 2;
+        state.opacity = Math.max(state.opacity, ease(action.motion, clampedRaw));
+        state.scale = clampedRaw >= 1 ? 1 : interpolate(0.82, 1, springScale);
+        if (clampedRaw < 1) {
+          state.actionState = "entering";
+          state.actionProgress = clampedRaw;
+        } else if (state.actionState === "entering") {
+          state.actionState = "idle";
+          state.actionProgress = 1;
+        }
       }
     if (action.action === "remove")
       for (const state of targets) {
         state.opacity = 1 - progress;
-        state.scale = interpolate(1, 0.96, progress);
+        state.scale = interpolate(1, 0.85, progress);
+        state.actionState = "exiting";
+        state.actionProgress = progress;
         if (raw >= 1) state.visible = false;
       }
     if (["focus", "compare"].includes(action.action)) {
       for (const state of states.values())
-        if (state.visible && !action.objectIds.includes(state.id))
+        if (state.visible && !action.objectIds.includes(state.id)) {
           state.focus = interpolate(state.focus, 0, progress);
-      for (const state of targets) state.focus = progress;
+          if (state.actionState === "focused" && state.focus < 0.2) {
+            state.actionState = "idle";
+          }
+        }
+      for (const state of targets) {
+        state.focus = progress;
+        state.actionState = "focused";
+        state.actionProgress = clamp(raw);
+      }
     }
     if (action.action === "dim")
       for (const state of targets)
@@ -387,6 +421,8 @@ export function evaluateTimelineAt(
           semanticColors.failure,
           progress,
         );
+        state.actionState = "failing";
+        state.actionProgress = clamp(raw);
         if (progress >= 1) state.semantic = "failure";
       }
     if (action.action === "succeed")
@@ -396,6 +432,8 @@ export function evaluateTimelineAt(
           semanticColors.success,
           progress,
         );
+        state.actionState = "succeeding";
+        state.actionProgress = clamp(raw);
         if (progress >= 1) state.semantic = "success";
       }
     if (action.action === "mutate" && action.value)
@@ -421,12 +459,22 @@ export function evaluateTimelineAt(
         "settle",
       ].includes(action.action)
     )
-      for (const state of targets)
+      for (const state of targets) {
+        if (action.action === "expire") {
+          state.actionState = "expiring";
+          state.actionProgress = clamp(raw);
+          state.accent = blendColor(
+            state.accent,
+            semanticColors.warning,
+            progress * 0.8,
+          );
+        }
         state.internal = {
           action: action.action,
           progress,
           ...(action.value === undefined ? {} : { value: action.value }),
         };
+      }
     if (
       ["draw", "transfer", "branch"].includes(action.action) &&
       action.objectIds.length >= 2

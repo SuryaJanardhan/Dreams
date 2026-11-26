@@ -16,10 +16,25 @@ export interface ProviderConfig {
   };
 }
 
+export interface AIUsageTelemetry {
+  provider: string;
+  model: string;
+  estimatedTokens: number;
+  durationMs: number;
+  estimatedCostUsd: number;
+  status: "success" | "failed";
+  error?: string;
+}
+
 export class MultiTierAIRouter {
   private readonly config: ProviderConfig;
+  private onUsage: ((entry: AIUsageTelemetry) => void) | undefined;
 
-  constructor(customConfig?: Partial<ProviderConfig>) {
+  constructor(
+    customConfig?: Partial<ProviderConfig>,
+    onUsage?: (entry: AIUsageTelemetry) => void,
+  ) {
+    this.onUsage = onUsage;
     this.config = {
       cloudflare: {
         apiToken: process.env.CLOUDFLARE_API_TOKEN || "",
@@ -36,6 +51,36 @@ export class MultiTierAIRouter {
       },
       ...customConfig,
     };
+  }
+
+  setUsageListener(listener: (entry: AIUsageTelemetry) => void) {
+    this.onUsage = listener;
+  }
+
+  getProviderStatus() {
+    return [
+      {
+        tier: "Primary Tier",
+        name: "Cloudflare Workers AI",
+        model: this.config.cloudflare?.model || "",
+        configured: Boolean(this.config.cloudflare?.apiToken && this.config.cloudflare?.accountId),
+        notes: "Primary provider with 10,000 daily Neurons free limit; cascades on exhaustion.",
+      },
+      {
+        tier: "Fallback Tier 1",
+        name: "Google Gemini AI",
+        model: this.config.gemini?.model || "",
+        configured: Boolean(this.config.gemini?.apiKey),
+        notes: "JSON schema structured inference fallback.",
+      },
+      {
+        tier: "Fallback Tier 2",
+        name: "Groq Cloud",
+        model: this.config.groq?.model || "",
+        configured: Boolean(this.config.groq?.apiKeys.length),
+        notes: `${this.config.groq?.apiKeys.length || 0} API key(s) configured for LPU fallback.`,
+      },
+    ];
   }
 
   private cleanJson(text: string): string {
@@ -154,34 +199,81 @@ export class MultiTierAIRouter {
     return text;
   }
 
+  private async withRetry<T>(fn: () => Promise<T>, maxRetries = 1): Promise<T> {
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        return await fn();
+      } catch (err) {
+        lastError = err;
+        const msg = err instanceof Error ? err.message : String(err);
+        const transient = /429|502|503|504|timeout|ECONNRESET/i.test(msg);
+        if (!transient || attempt === maxRetries) break;
+        await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+      }
+    }
+    throw lastError;
+  }
+
   async generateStructured<T>(prompt: string, schema: z.ZodType<T>): Promise<T> {
     const errors: string[] = [];
+    const attempts: Array<{
+      provider: string;
+      model: string;
+      costPer1kTokens: number;
+      run: () => Promise<string>;
+    }> = [
+      {
+        provider: "Cloudflare Workers AI",
+        model: this.config.cloudflare?.model || "cloudflare",
+        costPer1kTokens: 0.0001,
+        run: () => this.callCloudflare(prompt),
+      },
+      {
+        provider: "Google Gemini",
+        model: this.config.gemini?.model || "gemini",
+        costPer1kTokens: 0.00035,
+        run: () => this.callGemini(prompt),
+      },
+      {
+        provider: "Groq Cloud",
+        model: this.config.groq?.model || "groq",
+        costPer1kTokens: 0.0002,
+        run: () => this.callGroq(prompt),
+      },
+    ];
 
-    // Attempt 1: Cloudflare Workers AI
-    try {
-      const raw = await this.callCloudflare(prompt);
-      const parsed = JSON.parse(this.cleanJson(raw));
-      return schema.parse(parsed);
-    } catch (cfErr) {
-      errors.push(`Cloudflare: ${cfErr instanceof Error ? cfErr.message : String(cfErr)}`);
-    }
-
-    // Attempt 2: Google Gemini Fallback
-    try {
-      const raw = await this.callGemini(prompt);
-      const parsed = JSON.parse(this.cleanJson(raw));
-      return schema.parse(parsed);
-    } catch (gemErr) {
-      errors.push(`Gemini: ${gemErr instanceof Error ? gemErr.message : String(gemErr)}`);
-    }
-
-    // Attempt 3: Groq Fallback
-    try {
-      const raw = await this.callGroq(prompt);
-      const parsed = JSON.parse(this.cleanJson(raw));
-      return schema.parse(parsed);
-    } catch (groqErr) {
-      errors.push(`Groq: ${groqErr instanceof Error ? groqErr.message : String(groqErr)}`);
+    for (const provider of attempts) {
+      const started = Date.now();
+      try {
+        const raw = await this.withRetry(provider.run, 1);
+        const parsed = JSON.parse(this.cleanJson(raw));
+        const validated = schema.parse(parsed);
+        const durationMs = Date.now() - started;
+        const estimatedTokens = Math.max(1, Math.round((prompt.length + raw.length) / 4));
+        const estimatedCostUsd = Number(((estimatedTokens / 1000) * provider.costPer1kTokens).toFixed(6));
+        this.onUsage?.({
+          provider: provider.provider,
+          model: provider.model,
+          estimatedTokens,
+          durationMs,
+          estimatedCostUsd,
+          status: "success",
+        });
+        return validated;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        errors.push(`${provider.provider}: ${msg}`);
+        this.onUsage?.({
+          provider: provider.provider,
+          model: provider.model,
+          estimatedTokens: Math.round(prompt.length / 4),
+          durationMs: Date.now() - started,
+          estimatedCostUsd: 0,
+          status: "failed",
+          error: msg.slice(0, 200),
+        });
+      }
     }
 
     throw new Error(`All AI providers failed: ${errors.join(" | ")}`);

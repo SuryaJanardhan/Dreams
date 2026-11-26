@@ -123,7 +123,56 @@ export interface ExperimentItem {
   lessonsLearned?: string;
 }
 
+export interface JobItem {
+  id: string;
+  type: string;
+  agentRole?: string;
+  status: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
+  input: unknown;
+  output?: unknown;
+  error?: string;
+  logs?: string[];
+  checkpoints?: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SocialAccountInfo {
+  id: 'youtube' | 'instagram' | 'facebook';
+  name: string;
+  category: string;
+  configured: boolean;
+  accountIdentifier: string;
+  permissions: string[];
+  requiredEnvVars: string[];
+  apiStatus: string;
+}
+
+export interface QAReportData {
+  contentId: string;
+  decision: 'APPROVED' | 'NEEDS_REVISION' | 'REJECTED';
+  explanation: string;
+  scores: {
+    scriptQuality: number;
+    factualAccuracy: number;
+    audioQuality: number;
+    videoIntegrity: number;
+    brandingConsistency: number;
+    authenticity: number;
+  };
+  flaggedIssues: string[];
+  reviewedAt: string;
+}
+
 const API_BASE = '/api';
+
+function mutationHeaders(json = true): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (json) headers['Content-Type'] = 'application/json';
+  const token = typeof window !== 'undefined' ? localStorage.getItem('dashboard_api_token') : null;
+  if (token?.trim()) headers['x-dashboard-token'] = token.trim();
+  return headers;
+}
 
 export const marketingApi = {
   async getOverview(): Promise<OverviewData> {
@@ -299,6 +348,78 @@ export const marketingApi = {
   async getVideoStatus(): Promise<{ videoExists: boolean; videoUrl: string | null; progress: any }> {
     const res = await fetch(`${API_BASE}/video/status`);
     if (!res.ok) throw new Error(`Video status failed: ${res.statusText}`);
+    return res.json();
+  },
+
+  async updateScript(
+    ideaId: string,
+    version: 'fifteenSeconds' | 'thirtySeconds' | 'sixtySeconds',
+    text: string,
+  ): Promise<ScriptData> {
+    const res = await fetch(`${API_BASE}/scripts/${ideaId}`, {
+      method: 'PATCH',
+      headers: mutationHeaders(),
+      body: JSON.stringify({ version, text }),
+    });
+    if (!res.ok) throw new Error(`Update script failed: ${res.statusText}`);
+    return res.json();
+  },
+
+  async getQAReport(contentId: string): Promise<QAReportData | null> {
+    const res = await fetch(`${API_BASE}/qa/${contentId}`);
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`QA fetch failed: ${res.statusText}`);
+    return res.json();
+  },
+
+  async evaluateQA(contentId: string): Promise<QAReportData> {
+    const res = await fetch(`${API_BASE}/qa/${contentId}/evaluate`, {
+      method: 'POST',
+      headers: mutationHeaders(false),
+    });
+    if (!res.ok) throw new Error(`QA evaluation failed: ${res.statusText}`);
+    return res.json();
+  },
+
+  async getJobs(): Promise<{ jobs: JobItem[] }> {
+    const res = await fetch(`${API_BASE}/jobs`);
+    if (!res.ok) throw new Error(`Jobs fetch failed: ${res.statusText}`);
+    return res.json();
+  },
+
+  async cancelJob(jobId: string): Promise<JobItem> {
+    const res = await fetch(`${API_BASE}/jobs/${jobId}/cancel`, {
+      method: 'POST',
+      headers: mutationHeaders(false),
+    });
+    if (!res.ok) throw new Error(`Cancel job failed: ${res.statusText}`);
+    return res.json();
+  },
+
+  async getSocialAccounts(): Promise<{ accounts: SocialAccountInfo[] }> {
+    const res = await fetch(`${API_BASE}/social/accounts`);
+    if (!res.ok) throw new Error(`Social accounts fetch failed: ${res.statusText}`);
+    return res.json();
+  },
+
+  async getProviderSettings(): Promise<{
+    providers: Array<{ tier: string; name: string; model: string; configured: boolean; notes: string }>;
+    recentUsage: Array<{
+      id: string;
+      provider: string;
+      model: string;
+      estimatedTokens: number;
+      durationMs: number;
+      estimatedCostUsd: number;
+      status: string;
+      error?: string;
+      timestamp: string;
+    }>;
+    authEnabled: boolean;
+    binaries: { outputVideoReady: boolean; storePath: string };
+  }> {
+    const res = await fetch(`${API_BASE}/settings/providers`);
+    if (!res.ok) throw new Error(`Provider settings fetch failed: ${res.statusText}`);
     return res.json();
   },
 };

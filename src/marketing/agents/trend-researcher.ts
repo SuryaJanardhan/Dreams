@@ -17,6 +17,87 @@ const trendDiscoverySchema = z.object({
   ),
 });
 
+interface LiveFeedSignal {
+  source: string;
+  title: string;
+  url: string;
+  engagement: string;
+}
+
+async function fetchLiveDeveloperSignals(): Promise<{ signals: LiveFeedSignal[]; sourceNotes: string[] }> {
+  const signals: LiveFeedSignal[] = [];
+  const sourceNotes: string[] = [];
+
+  // 1. Hacker News official Firebase API
+  try {
+    const idsRes = await fetch("https://hacker-news.firebaseio.com/v0/topstories.json", {
+      signal: AbortSignal.timeout(4000),
+    });
+    if (idsRes.ok) {
+      const ids = ((await idsRes.json()) as number[]).slice(0, 14);
+      const items = await Promise.all(
+        ids.map(async (id) => {
+          try {
+            const res = await fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, {
+              signal: AbortSignal.timeout(3000),
+            });
+            return res.ok ? await res.json() : null;
+          } catch {
+            return null;
+          }
+        }),
+      );
+      let count = 0;
+      for (const item of items) {
+        if (item?.title) {
+          signals.push({
+            source: "Hacker News",
+            title: String(item.title),
+            url: item.url || `https://news.ycombinator.com/item?id=${item.id}`,
+            engagement: `${item.score || 0} points, ${item.descendants || 0} comments`,
+          });
+          count++;
+        }
+      }
+      sourceNotes.push(`Hacker News API: retrieved ${count} live stories.`);
+    }
+  } catch (err) {
+    sourceNotes.push(`Hacker News API unavailable: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
+  // 2. Dev.to official public articles API
+  try {
+    const devRes = await fetch("https://dev.to/api/articles?top=7&per_page=10", {
+      signal: AbortSignal.timeout(4000),
+    });
+    if (devRes.ok) {
+      const articles = (await devRes.json()) as Array<{
+        title?: string;
+        url?: string;
+        public_reactions_count?: number;
+        comments_count?: number;
+      }>;
+      let count = 0;
+      for (const article of articles) {
+        if (article.title && article.url) {
+          signals.push({
+            source: "Dev.to",
+            title: article.title,
+            url: article.url,
+            engagement: `${article.public_reactions_count || 0} reactions, ${article.comments_count || 0} comments`,
+          });
+          count++;
+        }
+      }
+      sourceNotes.push(`Dev.to API: retrieved ${count} live top articles.`);
+    }
+  } catch (err) {
+    sourceNotes.push(`Dev.to API unavailable: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
+  return { signals, sourceNotes };
+}
+
 export class TrendResearcher {
   constructor(
     private readonly router: MultiTierAIRouter,
@@ -26,26 +107,41 @@ export class TrendResearcher {
   async discoverTrends(domainQuery?: string): Promise<TrendItem[]> {
     const brand = this.store.getBrand();
     const existingTopics = this.store.getTrends().map((t) => t.topic);
+    const { signals, sourceNotes } = await fetchLiveDeveloperSignals();
+
+    if (signals.length === 0) {
+      this.store.logActivity(
+        "trend-researcher",
+        "Live Trend Fetch Blocked",
+        `Public APIs unreachable (${sourceNotes.join("; ")}). Refusing to invent synthetic trends.`,
+        "warning",
+      );
+      throw new Error(`Could not fetch live trend signals: ${sourceNotes.join("; ")}`);
+    }
 
     const prompt = `You are the Trend Research Agent for "${brand.name}".
 Domain: ${brand.description}
-Audience: ${brand.targetAudience}
-Existing tracked topics: ${existingTopics.join("; ")}
-${domainQuery ? `Focus area: ${domainQuery}` : "Discover current high-signal trends and recurring questions in modern software engineering."}
+Target Audience: ${brand.targetAudience}
+Brand Content Pillars: ${brand.contentPillars.join(", ")}
+Existing tracked topics to avoid duplicating: ${existingTopics.join("; ")}
+${domainQuery ? `Focus area filter: ${domainQuery}` : ""}
+
+LIVE PUBLIC FEED SIGNALS COLLECTED RIGHT NOW:
+${JSON.stringify(signals.slice(0, 18), null, 2)}
 
 Instructions:
-1. Focus on real technical discussions (e.g., distributed consensus, database locks, cache stampedes, token security, modern microservices).
-2. Never invent fake trends or synthetic URLs. Use authentic technical community references (e.g., Hacker News, GitHub Trends, engineering postmortems).
-3. Provide concrete evidence of audience interest and a unique technical angle.
+1. Select the 3 to 5 strongest technical/engineering trends ONLY from the live signals provided above (or directly related to them matching ${domainQuery || "brand pillars"}).
+2. Preserve the exact sourceUrl and actual engagement numbers from the signal in the evidence field. Never invent URLs or engagement counts.
+3. Estimate trend lifecycle and craft a sharp explanatory video angle tailored to "${brand.name}".
 
 Return JSON matching:
 {
   "trends": [
     {
       "topic": "string",
-      "sourceUrl": "https://...",
+      "sourceUrl": "exact URL from signals above",
       "relevanceScore": 90,
-      "evidence": "string",
+      "evidence": "Cite exact points/reactions/comments from signal",
       "lifecycle": "emerging" | "peak" | "saturating" | "declining",
       "suggestedAngle": "string",
       "tags": ["string"]
@@ -63,8 +159,8 @@ Return JSON matching:
 
     this.store.logActivity(
       "trend-researcher",
-      "Discovered Technical Trends",
-      `Identified ${addedItems.length} new high-relevance trend opportunities.`,
+      "Discovered Live Trends",
+      `Verified ${addedItems.length} trends from ${signals.length} live signals (${sourceNotes.join(" ")}).`,
       "success",
     );
 

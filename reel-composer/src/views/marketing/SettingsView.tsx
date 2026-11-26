@@ -1,12 +1,13 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { marketingApi } from '../../services/marketingApi';
 import {
-  Settings,
   Cpu,
-  ShieldCheck,
   Server,
-  Database,
   Film,
-  Zap,
+  RefreshCw,
+  AlertCircle,
+  KeyRound,
+  Activity,
 } from 'lucide-react';
 
 interface SettingsViewProps {
@@ -14,39 +15,56 @@ interface SettingsViewProps {
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({ onSwitchToManualEditor }) => {
-  const providers = [
-    {
-      tier: 'Primary Tier',
-      name: 'Cloudflare Workers AI',
-      model: '@cf/google/gemma-4-26b-a4b-it',
-      status: 'Active (Daily Quota Monitored)',
-      latency: '~1.8s',
-      notes: 'Executes initial inference; automatically falls back if 10k neuron limit reached.',
-    },
-    {
-      tier: 'Fallback Tier 1',
-      name: 'Google Gemini AI',
-      model: 'gemini-2.5-flash',
-      status: 'Active & Verified',
-      latency: '~1.2s',
-      notes: 'High-speed reasoning and structured JSON output fallback.',
-    },
-    {
-      tier: 'Fallback Tier 2',
-      name: 'Groq Cloud',
-      model: 'qwen/qwen3.8-27b',
-      status: 'Standby Ready',
-      latency: '~0.4s',
-      notes: 'Ultra-low latency LPU engine for fallback resilience.',
-    },
-  ];
+  const [settingsData, setSettingsData] = useState<{
+    providers: Array<{ tier: string; name: string; model: string; configured: boolean; notes: string }>;
+    recentUsage: Array<{
+      id: string;
+      provider: string;
+      model: string;
+      estimatedTokens: number;
+      durationMs: number;
+      estimatedCostUsd: number;
+      status: string;
+      error?: string;
+      timestamp: string;
+    }>;
+    authEnabled: boolean;
+    binaries: { outputVideoReady: boolean; storePath: string };
+  } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [dashboardToken, setDashboardToken] = useState(() =>
+    typeof window !== 'undefined' ? localStorage.getItem('dashboard_api_token') || '' : ''
+  );
+  const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
-  const environmentHealth = [
-    { service: 'FFmpeg Video Compositor', status: 'Operational', path: '/usr/bin/ffmpeg' },
-    { service: 'Voicebox TTS & Audio Engine', status: 'Operational', path: 'src/voicebox' },
-    { service: 'Node.js Marketing Server', status: 'Online', path: 'http://localhost:4000/api' },
-    { service: 'Video Output Storage', status: 'Ready', path: 'output/final.mp4' },
-  ];
+  const fetchSettings = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const res = await marketingApi.getProviderSettings();
+      setSettingsData(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchSettings();
+  }, []);
+
+  const handleSaveToken = () => {
+    if (dashboardToken.trim()) {
+      localStorage.setItem('dashboard_api_token', dashboardToken.trim());
+      setSavedMsg('Session token stored locally.');
+    } else {
+      localStorage.removeItem('dashboard_api_token');
+      setSavedMsg('Session token cleared.');
+    }
+    setTimeout(() => setSavedMsg(null), 2500);
+  };
 
   return (
     <div className="flex-1 overflow-y-auto p-6 space-y-6">
@@ -56,22 +74,40 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onSwitchToManualEdit
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-bold text-white tracking-tight">System Settings</h1>
             <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 font-mono">
-              Provider Routing & Infra Health
+              Live Provider Routing & Cost Telemetry
             </span>
           </div>
           <p className="text-xs text-zinc-400 mt-1 max-w-xl">
-            Configure multi-tier AI model cascades, verify rendering pipeline binaries, and toggle between autonomous and manual scene editing modes.
+            Inspect active AI provider cascade health, real LLM token/cost telemetry, security guardrails, and manual scene editor access.
           </p>
         </div>
 
-        <button
-          onClick={onSwitchToManualEditor}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-medium border border-zinc-700 transition-colors"
-        >
-          <Film size={14} className="text-purple-400" />
-          <span>Open Manual Scene Studio</span>
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={fetchSettings}
+            disabled={loading}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-medium border border-zinc-700 transition-colors"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            <span>Sync</span>
+          </button>
+
+          <button
+            onClick={onSwitchToManualEditor}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-medium border border-zinc-700 transition-colors"
+          >
+            <Film size={14} className="text-purple-400" />
+            <span>Open Manual Scene Studio</span>
+          </button>
+        </div>
       </div>
+
+      {error && (
+        <div className="p-3.5 rounded-lg bg-red-950/40 border border-red-500/30 text-red-300 text-xs flex items-center gap-2">
+          <AlertCircle size={15} className="text-red-400" />
+          <span>{error}</span>
+        </div>
+      )}
 
       {/* Multi-Tier Provider Cascade */}
       <div className="p-5 rounded-xl bg-zinc-900/80 border border-zinc-800 space-y-4">
@@ -86,14 +122,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onSwitchToManualEdit
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-          {providers.map((p, i) => (
-            <div
-              key={i}
-              className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 space-y-2 text-xs"
-            >
+          {(settingsData?.providers || []).map((p, i) => (
+            <div key={i} className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 space-y-2 text-xs">
               <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400">
                 <span>{p.tier}</span>
-                <span className="text-emerald-400 font-semibold">{p.latency}</span>
+                <span className={p.configured ? 'text-emerald-400 font-semibold' : 'text-amber-400 font-semibold'}>
+                  {p.configured ? 'Configured' : 'Missing Key'}
+                </span>
               </div>
               <div className="font-bold text-white text-sm">{p.name}</div>
               <div className="text-[11px] font-mono text-indigo-400">{p.model}</div>
@@ -103,26 +138,95 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onSwitchToManualEdit
         </div>
       </div>
 
-      {/* Environment Infrastructure Status */}
-      <div className="p-5 rounded-xl bg-zinc-900/70 border border-zinc-800 space-y-4">
+      {/* Dashboard Security Guard */}
+      <div className="p-5 rounded-xl bg-zinc-900/70 border border-zinc-800 space-y-3 text-xs">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <KeyRound size={16} className="text-amber-400" />
+            <h2 className="text-sm font-semibold text-white">Dashboard Write Authorization</h2>
+          </div>
+          <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono uppercase ${
+            settingsData?.authEnabled
+              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+              : 'bg-zinc-800 text-zinc-400'
+          }`}>
+            {settingsData?.authEnabled ? 'Token Guard Enforced' : 'Local Open Mode'}
+          </span>
+        </div>
+        <p className="text-[11px] text-zinc-400">
+          When <code className="text-zinc-300">DASHBOARD_API_TOKEN</code> is configured in server <code className="text-zinc-300">.env</code>, provide the operator token below to authorize mutating actions.
+        </p>
         <div className="flex items-center gap-2">
-          <Server size={16} className="text-purple-400" />
-          <h2 className="text-sm font-semibold text-white">Local Infrastructure & Pipeline Health</h2>
+          <input
+            type="password"
+            value={dashboardToken}
+            onChange={(e) => setDashboardToken(e.target.value)}
+            placeholder="Optional operator DASHBOARD_API_TOKEN..."
+            className="flex-1 bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+          />
+          <button
+            onClick={handleSaveToken}
+            className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium"
+          >
+            Save Token
+          </button>
+        </div>
+        {savedMsg && <div className="text-emerald-400 text-[11px]">{savedMsg}</div>}
+      </div>
+
+      {/* Recent AI Telemetry Calls */}
+      <div className="p-5 rounded-xl bg-zinc-900/70 border border-zinc-800 space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Activity size={16} className="text-purple-400" />
+            <h2 className="text-sm font-semibold text-white">Recent AI Call Telemetry</h2>
+          </div>
+          <span className="text-[11px] font-mono text-zinc-400">
+            Store: {settingsData?.binaries.storePath || 'data/marketing-db.json'}
+          </span>
         </div>
 
-        <div className="divide-y divide-zinc-800/60 text-xs">
-          {environmentHealth.map((item, i) => (
-            <div key={i} className="py-2.5 flex items-center justify-between">
-              <div>
-                <span className="font-medium text-white">{item.service}</span>
-                <div className="text-[11px] font-mono text-zinc-400 mt-0.5">{item.path}</div>
-              </div>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 font-mono uppercase font-semibold">
-                {item.status}
-              </span>
-            </div>
-          ))}
-        </div>
+        {(settingsData?.recentUsage || []).length === 0 ? (
+          <div className="p-6 text-center text-zinc-400 text-xs border border-dashed border-zinc-800 rounded-lg">
+            No LLM usage recorded yet. Trigger an agent or cycle to inspect real token, latency, and cost telemetry.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs text-zinc-300">
+              <thead className="text-[10px] uppercase font-mono bg-zinc-950 text-zinc-400 border-b border-zinc-800">
+                <tr>
+                  <th className="py-2 px-3">Provider & Model</th>
+                  <th className="py-2 px-3">Est. Tokens</th>
+                  <th className="py-2 px-3">Latency</th>
+                  <th className="py-2 px-3">Est. Cost</th>
+                  <th className="py-2 px-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-800/60">
+                {(settingsData?.recentUsage || []).map((u) => (
+                  <tr key={u.id}>
+                    <td className="py-2 px-3">
+                      <div className="font-medium text-white">{u.provider}</div>
+                      <div className="text-[10px] font-mono text-zinc-400">{u.model}</div>
+                    </td>
+                    <td className="py-2 px-3 font-mono">{u.estimatedTokens.toLocaleString()}</td>
+                    <td className="py-2 px-3 font-mono">{u.durationMs} ms</td>
+                    <td className="py-2 px-3 font-mono">${u.estimatedCostUsd.toFixed(5)}</td>
+                    <td className="py-2 px-3">
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono uppercase ${
+                        u.status === 'success'
+                          ? 'bg-emerald-500/10 text-emerald-400'
+                          : 'bg-red-500/10 text-red-400'
+                      }`}>
+                        {u.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

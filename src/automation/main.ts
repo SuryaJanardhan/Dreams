@@ -33,14 +33,25 @@ import type { Task, Progress, PrimitiveSpec, ContentPlan, VisualPlan, RenderedVi
 
 function localFixtureSheets(root: string) {
   const outputDir = process.env.LOCAL_OUTPUT_DIR || resolve(root, "output");
+  const rawType = process.env.LOCAL_TOPIC_TYPE;
+  const taskType: Task["type"] =
+    rawType === "question" ||
+    rawType === "comparison" ||
+    rawType === "interview" ||
+    rawType === "scenario"
+      ? rawType
+      : "comparison";
   const task: Task = {
-    id: "local-fixture-task",
+    id: process.env.LOCAL_TOPIC_ID || "local-fixture-task",
     row: 2,
-    idea: "JWT authentication vs server-side sessions",
-    description: "Compare state, revocation, scaling, and tradeoffs for backend engineers.",
-    narration: "",
-    type: "comparison",
-    audience: "Backend engineers and interview candidates",
+    idea: process.env.LOCAL_TOPIC_IDEA?.trim() || "JWT authentication vs server-side sessions",
+    description:
+      process.env.LOCAL_TOPIC_DESCRIPTION?.trim() ||
+      "Compare state, revocation, scaling, and tradeoffs for backend engineers.",
+    narration: process.env.LOCAL_TOPIC_NARRATION?.trim() || "",
+    type: taskType,
+    audience:
+      process.env.LOCAL_TOPIC_AUDIENCE?.trim() || "Backend engineers and interview candidates",
     sourceUrls: [],
   };
   const save = async (progress: Progress) => {

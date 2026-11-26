@@ -29,6 +29,9 @@ export class MarketingTeamOrchestrator {
   constructor(store?: MarketingStore, router?: MultiTierAIRouter) {
     this.store = store || new MarketingStore();
     this.router = router || new MultiTierAIRouter();
+    this.router.setUsageListener((entry) => {
+      this.store.recordAIUsage(entry);
+    });
 
     this.strategist = new ChiefMarketingStrategist(this.router, this.store);
     this.trendResearcher = new TrendResearcher(this.router, this.store);
@@ -42,7 +45,15 @@ export class MarketingTeamOrchestrator {
     this.qaAgent = new QualityAssuranceAgent(this.router, this.store);
   }
 
+  private assertNotCancelled(jobId: string) {
+    const job = this.store.getJobs().find((j) => j.id === jobId);
+    if (job?.cancelRequested) {
+      throw new Error(`Cycle aborted by operator (job ${jobId})`);
+    }
+  }
+
   async runFullCycle(topicQuery?: string): Promise<{
+    jobId: string;
     strategy: unknown;
     ideas: ContentIdea[];
     primaryScript: MultiLengthScript;
@@ -50,50 +61,101 @@ export class MarketingTeamOrchestrator {
     socialCopies: PlatformCopy[];
     qaReport: QualityReport;
   }> {
-    this.store.logActivity("strategist", "Initiated Full Marketing Cycle", `Target topic: ${topicQuery || "Automated Strategy"}`);
-
-    // Step 1: Strategy Formulation
-    const strategy = await this.strategist.developStrategy(topicQuery);
-
-    // Step 2: Trend Research
-    await this.trendResearcher.discoverTrends(strategy.weeklyTheme);
-
-    // Step 3: Content Ideation
-    const ideas = await this.ideator.generateIdeas(strategy.priorityTopics[0]);
-    const selectedIdea = ideas[0] || (await this.ideator.generateIdeas())[0]!;
-
-    // Step 4: Scriptwriting
-    const primaryScript = await this.scriptwriter.writeScript(selectedIdea.id);
-
-    // Step 5: Creative Direction & Visual Planning
-    const visualDirection = await this.creativeDirector.planVisuals(primaryScript.id);
-
-    // Step 6: Platform-Specific Copy
-    const socialCopies = await this.socialManager.generatePlatformCopies(selectedIdea.id);
-
-    // Step 7: Quality Assurance Review
-    const qaReport = await this.qaAgent.evaluateContent(selectedIdea.id);
-
-    // Step 8: Auto-Schedule if Approved or in Autonomous mode
-    const brand = this.store.getBrand();
-    if (qaReport.decision === "APPROVED" || brand.automationLevel === "autonomous") {
-      this.store.addScheduledPost({
-        contentId: selectedIdea.id,
-        title: selectedIdea.title,
-        platform: selectedIdea.recommendedPlatform,
-        scheduledTime: new Date(Date.now() + 48 * 3600000).toISOString(),
-        status: "scheduled",
-        caption: socialCopies.find((c) => c.platform === selectedIdea.recommendedPlatform)?.caption || selectedIdea.mainMessage,
-      });
-    }
-
-    return {
-      strategy,
-      ideas,
-      primaryScript,
-      visualDirection,
-      socialCopies,
-      qaReport,
+    const job = this.store.createJob(
+      "autonomous-marketing-cycle",
+      { topicQuery: topicQuery || "Automated Strategy" },
+      "strategist",
+    );
+    const logs: string[] = [];
+    const pushLog = (msg: string) => {
+      logs.push(msg);
+      this.store.updateJob(job.id, { status: "running", logs: [...logs] });
     };
+
+    try {
+      pushLog("Step 1/7: Developing marketing strategy");
+      this.store.logActivity(
+        "strategist",
+        "Initiated Full Marketing Cycle",
+        `Target topic: ${topicQuery || "Automated Strategy"} (Job ${job.id.slice(0, 8)})`,
+      );
+
+      const strategy = await this.strategist.developStrategy(topicQuery);
+      this.store.updateJob(job.id, { checkpoints: { ...(job.checkpoints || {}), strategy: true } });
+      this.assertNotCancelled(job.id);
+
+      pushLog("Step 2/7: Discovering live developer trends");
+      try {
+        await this.trendResearcher.discoverTrends(strategy.weeklyTheme);
+      } catch (trendErr) {
+        pushLog(`Trend discovery warning (continuing with brand context): ${trendErr instanceof Error ? trendErr.message : String(trendErr)}`);
+      }
+      this.store.updateJob(job.id, { checkpoints: { ...(job.checkpoints || {}), trendResearch: true } });
+      this.assertNotCancelled(job.id);
+
+      pushLog("Step 3/7: Generating original content ideas");
+      const ideas = await this.ideator.generateIdeas(strategy.priorityTopics[0] || topicQuery);
+      const selectedIdea = ideas[0] || (await this.ideator.generateIdeas())[0]!;
+      this.store.updateJob(job.id, { checkpoints: { ...(job.checkpoints || {}), ideaId: selectedIdea.id } });
+      this.assertNotCancelled(job.id);
+
+      pushLog("Step 4/7: Writing multi-length conversational scripts");
+      const primaryScript = await this.scriptwriter.writeScript(selectedIdea.id);
+      this.store.updateJob(job.id, { checkpoints: { ...(job.checkpoints || {}), scriptId: primaryScript.id } });
+      this.assertNotCancelled(job.id);
+
+      pushLog("Step 5/7: Planning creative visual direction");
+      const visualDirection = await this.creativeDirector.planVisuals(primaryScript.id);
+      this.store.updateJob(job.id, { checkpoints: { ...(job.checkpoints || {}), visualDirection: true } });
+      this.assertNotCancelled(job.id);
+
+      pushLog("Step 6/7: Preparing platform-specific social copy");
+      const socialCopies = await this.socialManager.generatePlatformCopies(selectedIdea.id);
+      this.store.updateJob(job.id, { checkpoints: { ...(job.checkpoints || {}), socialCopies: true } });
+      this.assertNotCancelled(job.id);
+
+      pushLog("Step 7/7: Running Quality Assurance audit");
+      const qaReport = await this.qaAgent.evaluateContent(selectedIdea.id);
+      this.store.saveQAReport(qaReport);
+
+      const brand = this.store.getBrand();
+      if (qaReport.decision === "APPROVED" || brand.automationLevel === "autonomous") {
+        this.store.addScheduledPost({
+          contentId: selectedIdea.id,
+          title: selectedIdea.title,
+          platform: selectedIdea.recommendedPlatform,
+          scheduledTime: new Date(Date.now() + 48 * 3600000).toISOString(),
+          status: "scheduled",
+          caption: socialCopies.find((c) => c.platform === selectedIdea.recommendedPlatform)?.caption || selectedIdea.mainMessage,
+        });
+        pushLog(`QA ${qaReport.decision}; queued on ${selectedIdea.recommendedPlatform} calendar.`);
+      } else {
+        pushLog(`QA ${qaReport.decision}; held in Content Studio for human review.`);
+      }
+
+      this.store.updateJob(job.id, {
+        status: "completed",
+        output: { ideaId: selectedIdea.id, qaDecision: qaReport.decision },
+        logs: [...logs],
+      });
+
+      return {
+        jobId: job.id,
+        strategy,
+        ideas,
+        primaryScript,
+        visualDirection,
+        socialCopies,
+        qaReport,
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.store.updateJob(job.id, {
+        status: message.includes("aborted") ? "cancelled" : "failed",
+        error: message,
+        logs: [...logs, `Error: ${message}`],
+      });
+      throw err;
+    }
   }
 }

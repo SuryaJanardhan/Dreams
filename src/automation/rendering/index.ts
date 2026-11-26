@@ -32,11 +32,14 @@ const css = `
 #header-badge{position:absolute;left:36px;top:32px;display:flex;align-items:center;gap:12px;z-index:98}.badge-pill{background:#151515;color:#fed034;font-size:17px;font-weight:800;letter-spacing:1.5px;padding:6px 14px;border-radius:6px;text-transform:uppercase}.badge-sub{color:#666;font-size:16px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase}
 #yellow{position:absolute;left:0;top:80px;width:250px;height:18px;background:#e7c536;display:none}#black{position:absolute;left:250px;top:80px;width:76px;height:18px;background:#151515;display:none}
 #scene{position:absolute;left:22px;top:96px;width:900px;height:1250px;overflow:hidden;transform:scale(1.15);transform-origin:top left}#camera{position:absolute;inset:0;width:900px;height:1250px;transform-origin:0 0}#connectors{position:absolute;inset:0;width:900px;height:1250px;overflow:visible}#objects{position:absolute;inset:0}
-.connector{fill:none;stroke:#151515;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.packet{fill:#2878d0;stroke:#151515;stroke-width:3;filter:drop-shadow(0 0 8px rgba(40,120,208,0.75))}
+.connector-base{fill:none;stroke:rgba(21,21,21,0.16);stroke-width:6;stroke-linecap:round;stroke-linejoin:round}.connector{fill:none;stroke:#2878d0;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px rgba(40,120,208,0.28))}.connector.transfer{stroke:#2878d0;stroke-width:5}.connector.branch{stroke:#3f8f62}.packet-halo{fill:rgba(40,120,208,0.28)}.packet{fill:#2878d0;stroke:#ffffff;stroke-width:3;filter:drop-shadow(0 0 10px rgba(40,120,208,0.85))}
 .object{position:absolute;opacity:0;transform-origin:center;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#151515;overflow:hidden;container-type:size;box-sizing:border-box}
 .card-node{background:#ffffff;border:3.5px solid #151515;border-radius:18px;box-shadow:6px 7px 0 color-mix(in srgb,var(--accent) 30%,rgba(20,20,24,0.12));padding:8px 10px}
 .card-indicator{position:absolute;top:8px;right:8px;width:12px;height:12px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent),0 0 16px var(--accent)}
-.card-node.focused{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent),0 0 22px color-mix(in srgb,var(--accent) 45%,transparent),8px 10px 0 color-mix(in srgb,var(--accent) 45%,#151515)}
+.card-node.focused{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent),0 0 26px color-mix(in srgb,var(--accent) 55%,transparent),8px 11px 0 color-mix(in srgb,var(--accent) 45%,#151515)}
+.card-node.failing{border-color:#cf4e46;box-shadow:0 0 0 4px rgba(207,78,70,0.45),0 0 28px rgba(207,78,70,0.5),7px 9px 0 #cf4e46}
+.card-node.succeeding{border-color:#3f8f62;box-shadow:0 0 0 4px rgba(63,143,98,0.45),0 0 28px rgba(63,143,98,0.48),7px 9px 0 #3f8f62}
+.card-node.expiring{border-style:dashed;border-color:#d97706;box-shadow:0 0 0 3px rgba(231,197,54,0.55),0 0 22px rgba(231,197,54,0.45)}
 .card-node .illustration{width:100%;height:calc(100% - 46px);max-height:58%;overflow:visible}
 .card-node .object-label{font-size:clamp(17px,8cqw,28px);line-height:1.12;font-weight:700;white-space:normal;overflow-wrap:anywhere;max-width:100%;max-height:26%;overflow:hidden}
 .card-node .object-detail{font-size:clamp(12px,5.5cqw,19px);line-height:1.15;font-weight:500;margin-top:2px;max-width:100%;max-height:18%;overflow:hidden;color:#444}
@@ -53,8 +56,8 @@ const css = `
 .image-frame{width:100%;height:calc(100% - 45px);border:4px solid #151515;border-radius:18px;overflow:hidden;background:#fff}.image-frame img{width:100%;height:calc(100% - 30px);object-fit:contain}.browser-dots{height:30px;padding:3px 10px;text-align:left;background:#f1f1ed;border-bottom:3px solid #151515;font-size:15px}
 .focused .illustration{filter:drop-shadow(0 0 7px rgba(40,120,208,.38))}.focused .object-label{color:#2878d0}
 #captions{position:absolute;left:50px;top:1540px;width:980px;min-height:140px;max-height:260px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 16px;padding:8px;font-size:50px;line-height:1.24;font-weight:800;text-align:center;color:#1e293b;overflow:hidden}
-#captions span{display:inline-block;padding:2px 8px;border-radius:8px;transition:color 0.08s;color:#334155}
-#captions span.active{color:#111827;background:#fed034;border-radius:8px;box-shadow:0 3px 12px rgba(254,208,52,0.6);font-weight:900;transform:scale(1.08)}
+#captions span{display:inline-block;padding:2px 8px;border-radius:8px;transition:transform 0.08s,color 0.08s;color:#334155}
+#captions span.active{color:#111827;background:#fed034;border-radius:10px;box-shadow:0 4px 16px rgba(254,208,52,0.75);font-weight:900;transform:translateY(-2px) scale(1.1)}
 `;
 
 interface PositionedObject {
@@ -135,62 +138,180 @@ async function setFrame(
       }
       const camera = document.getElementById("camera");
       if (!camera) throw new Error("Missing camera root");
-      camera.style.transform = `translate(${state.camera.x}px,${state.camera.y}px) scale(${state.camera.scale})`;
+      // Subtle continuous breathing Ken-Burns feel so wide shots never look frozen
+      const breathScale =
+        state.camera.scale + 0.008 * (0.5 - 0.5 * Math.cos(time * 0.75));
+      const minCamX = 900 * (1 - breathScale);
+      const minCamY = 1250 * (1 - breathScale);
+      const driftX =
+        state.camera.x + Math.sin(time * 0.6) * (breathScale > 1.002 ? 3 : 0);
+      const driftY =
+        state.camera.y + Math.cos(time * 0.48) * (breathScale > 1.002 ? 3 : 0);
+      const camX = Math.max(minCamX, Math.min(0, driftX));
+      const camY = Math.max(minCamY, Math.min(0, driftY));
+      camera.style.transform = `translate(${camX}px,${camY}px) scale(${breathScale})`;
+
       const nodes = new Map(
         [...document.querySelectorAll<HTMLElement>("[data-object-id]")].map(
           (node) => [node.dataset.objectId ?? "", node],
         ),
       );
+      const anyFocused = state.objects.some(
+        (object) => object.visible && object.focus > 0.35,
+      );
+
       for (const object of state.objects) {
         const node = nodes.get(object.id);
         if (!node) continue;
         const settle =
           object.internal?.action === "settle"
-            ? Math.sin(object.internal.progress * Math.PI) * 0.018
+            ? Math.sin(object.internal.progress * Math.PI) * 0.022
             : 0;
-        const enterY = (1 - object.opacity) * 28;
+        const enterY =
+          object.actionState === "exiting"
+            ? (1 - object.opacity) * 28
+            : (1 - object.opacity) * 42;
         const floatY =
           object.visible && object.opacity > 0.8
-            ? Math.sin(time * 2.2 + object.box.x * 0.012) * 3
+            ? Math.sin(time * 2.4 + object.box.x * 0.015) * 4.2
             : 0;
-        const focusPulse =
-          object.focus > 0.35 ? 1 + Math.sin(time * 3.5) * 0.02 : 1;
+
+        // Horizontal warning shake during fail action (smoothly damped to 0)
+        const p = object.actionProgress ?? 0;
+        const failShakeX =
+          object.actionState === "failing" && p > 0 && p < 1
+            ? Math.sin(p * Math.PI * 6) * (1 - p) * 10
+            : 0;
+        // Scale pop on succeed or warning pulse on expire
+        const successPop =
+          object.actionState === "succeeding" && p > 0 && p < 1
+            ? Math.sin(p * Math.PI) * 0.055
+            : 0;
+        const expirePulse =
+          object.actionState === "expiring"
+            ? Math.sin(time * 7) * 0.014
+            : 0;
+
+        const isFocused = object.focus > 0.35;
+        const focusPulse = isFocused ? 1 + Math.sin(time * 3.8) * 0.018 : 1;
+        const unfocusedScale = anyFocused && !isFocused ? 0.96 : 1;
+        const unfocusedOpacity =
+          anyFocused && !isFocused ? object.opacity * 0.72 : object.opacity;
         const springPop =
           object.opacity > 0 && object.opacity < 1
-            ? Math.sin(object.opacity * Math.PI) * 0.05
+            ? Math.sin(object.opacity * Math.PI) * 0.045
             : 0;
-        const scale = (object.scale + settle + springPop) * focusPulse;
+        const scale =
+          (object.scale + settle + springPop + successPop + expirePulse) *
+          focusPulse *
+          unfocusedScale;
+
         Object.assign(node.style, {
           left: `${object.box.x}px`,
           top: `${object.box.y}px`,
           width: `${object.box.width}px`,
           height: `${object.box.height}px`,
-          opacity: object.visible ? String(object.opacity) : "0",
-          transform: `translateY(${enterY + floatY}px) scale(${scale})`,
+          opacity: object.visible ? String(unfocusedOpacity) : "0",
+          transform: `translate(${failShakeX}px, ${enterY + floatY}px) scale(${scale})`,
         });
         node.dataset.focus = String(object.focus);
         node.dataset.semantic = object.semantic;
         node.style.setProperty("--accent", object.accent);
-        node.classList.toggle("focused", object.focus > 0.35);
+        node.classList.toggle("focused", isFocused);
+        node.classList.toggle("failing", object.actionState === "failing");
+        node.classList.toggle("succeeding", object.actionState === "succeeding");
+        node.classList.toggle("expiring", object.actionState === "expiring");
+
         const detail = node.querySelector<HTMLElement>(".object-detail");
         if (detail && object.detail !== undefined)
           detail.textContent = object.detail;
-        for (const dot of node.querySelectorAll<SVGElement>(".queue-dot"))
-          dot.style.transform = "translateX(0px)";
+
+        // Continuous living micro-animations across visible SVGs
+        const indicator = node.querySelector<HTMLElement>(".card-indicator");
+        if (indicator) {
+          const beat = 0.55 + 0.45 * Math.sin(time * 3.6 + object.box.x * 0.02);
+          indicator.style.opacity = String(beat);
+          indicator.style.transform = `scale(${0.85 + 0.25 * beat})`;
+        }
+
+        for (const led of node.querySelectorAll<SVGElement>(".service-light")) {
+          const idx = Number(led.dataset.led ?? 0);
+          const blink = 0.35 + 0.65 * Math.max(0, Math.sin(time * 5 + idx * 2.1));
+          led.style.opacity = String(blink);
+        }
+
+        for (const pin of node.querySelectorAll<SVGElement>(".cache-pin")) {
+          const idx = Number(pin.dataset.pin ?? 0);
+          const shimmer = 0.35 + 0.65 * Math.max(0, Math.sin(time * 6 - idx * 0.9));
+          pin.style.opacity = String(shimmer);
+        }
+
+        const lbCore = node.querySelector<SVGElement>(".lb-core");
+        if (lbCore) {
+          const pulse = 1 + Math.sin(time * 4.5) * 0.22;
+          lbCore.style.transformBox = "fill-box";
+          lbCore.style.transformOrigin = "center";
+          lbCore.style.transform = `scale(${pulse})`;
+        }
+
+        const tokenSeal = node.querySelector<SVGElement>(".token-seal");
+        if (tokenSeal) {
+          const gleam = 1 + Math.sin(time * 3.8) * 0.14;
+          tokenSeal.style.transformBox = "fill-box";
+          tokenSeal.style.transformOrigin = "center";
+          tokenSeal.style.transform = `scale(${gleam})`;
+        }
+
+        for (const pulseNode of node.querySelectorAll<SVGElement>(".pulse-node")) {
+          const ring = 1 + Math.sin(time * 4.2) * 0.18;
+          pulseNode.style.transformBox = "fill-box";
+          pulseNode.style.transformOrigin = "center";
+          pulseNode.style.transform = `scale(${ring})`;
+        }
+
+        const cursor = node.querySelector<SVGElement>(".terminal-cursor");
+        if (cursor) {
+          cursor.style.opacity = Math.sin(time * 6.2) > 0 ? "1" : "0.15";
+        }
+
+        const stages = [...node.querySelectorAll<SVGElement>(".pipeline-stage")];
+        if (stages.length > 0) {
+          const activeStage = Math.floor(time * 2.4) % stages.length;
+          stages.forEach((stage, idx) => {
+            const boost = idx === activeStage ? 1.22 : 1;
+            stage.style.transformBox = "fill-box";
+            stage.style.transformOrigin = "center";
+            stage.style.transform = `scale(${boost})`;
+          });
+        }
+
+        const queueDots = [...node.querySelectorAll<SVGElement>(".queue-dot")];
+        const internal = object.internal;
+        const baseQueueDrift = Math.sin(time * 3.2) * 2.5;
+        queueDots.forEach((dot, idx) => {
+          const extra =
+            internal?.action === "queue-advance" ? internal.progress * 12 : 0;
+          const wave = Math.sin(time * 4 - idx * 0.7) * 1.5;
+          dot.style.transform = `translate(${extra + baseQueueDrift}px, ${wave}px)`;
+        });
+
         const databaseRow = node.querySelector<SVGElement>(".database-row");
-        if (databaseRow) databaseRow.style.opacity = "1";
+        if (databaseRow) {
+          databaseRow.style.opacity =
+            internal?.action === "row-insert"
+              ? String(internal.progress)
+              : String(0.65 + 0.35 * Math.sin(time * 3));
+          if (internal?.action === "row-insert") {
+            databaseRow.style.transform = `translateY(${(1 - internal.progress) * 8}px)`;
+          } else {
+            databaseRow.style.transform = "translateY(0px)";
+          }
+        }
+
         const shackle = node.querySelector<SVGElement>(".lock-shackle");
         if (shackle) shackle.style.transform = "translateY(0px)";
         for (const line of node.querySelectorAll<HTMLElement>(".code-line"))
           line.classList.remove("highlighted");
-        const internal = object.internal;
-        if (internal?.action === "queue-advance")
-          for (const dot of node.querySelectorAll<SVGElement>(".queue-dot"))
-            dot.style.transform = `translateX(${internal.progress * 12}px)`;
-        if (internal?.action === "row-insert" && databaseRow) {
-          databaseRow.style.opacity = String(internal.progress);
-          databaseRow.style.transform = `translateY(${(1 - internal.progress) * 8}px)`;
-        }
         if (
           internal &&
           ["lock", "unlock"].includes(internal.action) &&
@@ -213,6 +334,24 @@ async function setFrame(
       }
       const svg = document.getElementById("connectors");
       svg?.replaceChildren();
+      if (svg) {
+        const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+        const marker = document.createElementNS("http://www.w3.org/2000/svg", "marker");
+        marker.setAttribute("id", "arrow-head");
+        marker.setAttribute("viewBox", "0 0 10 10");
+        marker.setAttribute("refX", "7");
+        marker.setAttribute("refY", "5");
+        marker.setAttribute("markerWidth", "5.5");
+        marker.setAttribute("markerHeight", "5.5");
+        marker.setAttribute("orient", "auto-start-reverse");
+        const arrowPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        arrowPath.setAttribute("d", "M 1 1 L 9 5 L 1 9 z");
+        arrowPath.setAttribute("fill", "#2878d0");
+        marker.append(arrowPath);
+        defs.append(marker);
+        svg.append(defs);
+      }
+
       const byId = new Map(state.objects.map((object) => [object.id, object]));
       for (const connector of state.connectors) {
         const from = byId.get(connector.from);
@@ -229,34 +368,45 @@ async function setFrame(
         const control2X =
           connector.control2?.x ?? x2 - (x2 >= x1 ? bend : -bend);
         const control2Y = connector.control2?.y ?? y2;
+        const d = `M ${x1} ${y1} C ${control1X} ${control1Y}, ${control2X} ${control2Y}, ${x2} ${y2}`;
+
+        // Translucent structural guide rail
+        const basePath = document.createElementNS(
+          "http://www.w3.org/2000/svg",
+          "path",
+        );
+        basePath.setAttribute("class", "connector-base");
+        basePath.setAttribute("d", d);
+        svg.append(basePath);
+
         const path = document.createElementNS(
           "http://www.w3.org/2000/svg",
           "path",
         );
-        path.setAttribute("class", "connector");
-        path.setAttribute(
-          "d",
-          `M ${x1} ${y1} C ${control1X} ${control1Y}, ${control2X} ${control2Y}, ${x2} ${y2}`,
-        );
+        path.setAttribute("class", `connector ${connector.action}`);
+        path.setAttribute("d", d);
         path.setAttribute("pathLength", "1");
         if (connector.progress < 1) {
           path.setAttribute("stroke-dasharray", "1");
           path.setAttribute("stroke-dashoffset", String(1 - connector.progress));
         } else {
-          path.setAttribute("stroke-dasharray", "0.06 0.04");
-          path.setAttribute("stroke-dashoffset", String(-((time * 0.22) % 1)));
+          path.setAttribute("stroke-dasharray", "0.08 0.045");
+          path.setAttribute("stroke-dashoffset", String(-((time * 0.68) % 1)));
+          path.setAttribute("marker-end", "url(#arrow-head)");
         }
         svg.append(path);
+
         if (
           connector.packetProgress !== undefined ||
-          connector.action === "transfer"
+          connector.action === "transfer" ||
+          connector.progress >= 1
         ) {
           const packetOffsets =
-            connector.action === "transfer" ? [0, 0.5] : [0];
+            connector.action === "transfer" ? [0, 0.33, 0.66] : [0];
           for (const offset of packetOffsets) {
             const rawP =
-              connector.action === "transfer"
-                ? (time * 1.35 + offset) % 1
+              connector.action === "transfer" || connector.progress >= 1
+                ? (time * (connector.action === "transfer" ? 1.45 : 0.75) + offset) % 1
                 : connector.packetProgress ?? 0;
             const p = Math.max(0, Math.min(1, rawP));
             const inverse = 1 - p;
@@ -270,12 +420,23 @@ async function setFrame(
               3 * inverse ** 2 * p * control1Y +
               3 * inverse * p ** 2 * control2Y +
               p ** 3 * y2;
+
+            const halo = document.createElementNS(
+              "http://www.w3.org/2000/svg",
+              "circle",
+            );
+            halo.setAttribute("class", "packet-halo");
+            halo.setAttribute("r", connector.action === "transfer" ? "20" : "14");
+            halo.setAttribute("cx", String(packetX));
+            halo.setAttribute("cy", String(packetY));
+            svg.append(halo);
+
             const packet = document.createElementNS(
               "http://www.w3.org/2000/svg",
               "circle",
             );
             packet.setAttribute("class", "packet");
-            packet.setAttribute("r", "12");
+            packet.setAttribute("r", connector.action === "transfer" ? "10.5" : "7.5");
             packet.setAttribute("cx", String(packetX));
             packet.setAttribute("cy", String(packetY));
             svg.append(packet);

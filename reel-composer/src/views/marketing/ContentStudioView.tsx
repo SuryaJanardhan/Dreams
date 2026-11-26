@@ -3,22 +3,24 @@ import {
   marketingApi,
   IdeaItem,
   ScriptData,
+  QAReportData,
 } from '../../services/marketingApi';
 import {
-  Lightbulb,
   FileText,
-  Play,
   Film,
   Sparkles,
   CheckCircle2,
   AlertCircle,
-  Clock,
-  ArrowRight,
   RefreshCw,
   Video,
-  Layers,
-  ChevronRight,
   Sliders,
+  ShieldCheck,
+  Edit3,
+  Save,
+  X,
+  ThumbsUp,
+  ThumbsDown,
+  Palette,
 } from 'lucide-react';
 
 interface ContentStudioProps {
@@ -29,11 +31,17 @@ export const ContentStudioView: React.FC<ContentStudioProps> = ({ onSwitchToManu
   const [ideas, setIdeas] = useState<IdeaItem[]>([]);
   const [selectedIdea, setSelectedIdea] = useState<IdeaItem | null>(null);
   const [selectedScript, setSelectedScript] = useState<ScriptData | null>(null);
+  const [qaReport, setQaReport] = useState<QAReportData | null>(null);
   const [activeVersion, setActiveVersion] = useState<'fifteenSeconds' | 'thirtySeconds' | 'sixtySeconds'>('thirtySeconds');
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [topicInput, setTopicInput] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [statusNote, setStatusNote] = useState<string | null>(null);
+
+  // Script Inline Editing
+  const [isEditingScript, setIsEditingScript] = useState(false);
+  const [editScriptText, setEditScriptText] = useState('');
 
   // Video Bridge State
   const [videoStatus, setVideoStatus] = useState<{
@@ -51,6 +59,9 @@ export const ContentStudioView: React.FC<ContentStudioProps> = ({ onSwitchToManu
       setIdeas(res);
       if (res.length > 0 && !selectedIdea && res[0]) {
         setSelectedIdea(res[0]);
+      } else if (selectedIdea) {
+        const refreshed = res.find((i) => i.id === selectedIdea.id);
+        if (refreshed) setSelectedIdea(refreshed);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -74,13 +85,18 @@ export const ContentStudioView: React.FC<ContentStudioProps> = ({ onSwitchToManu
   }, []);
 
   useEffect(() => {
+    setIsEditingScript(false);
     if (selectedIdea) {
       marketingApi
         .getScript(selectedIdea.id)
         .then((s) => setSelectedScript(s))
         .catch(() => setSelectedScript(null));
+      marketingApi
+        .getQAReport(selectedIdea.id)
+        .then((qa) => setQaReport(qa))
+        .catch(() => setQaReport(null));
     }
-  }, [selectedIdea]);
+  }, [selectedIdea?.id]);
 
   const handleGenerateIdeas = async () => {
     try {
@@ -94,6 +110,20 @@ export const ContentStudioView: React.FC<ContentStudioProps> = ({ onSwitchToManu
       setTopicInput('');
     } catch (err) {
       setError(`Idea generation failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleIdeaDecision = async (idea: IdeaItem, status: 'approved' | 'rejected') => {
+    try {
+      setActionLoading(true);
+      setError(null);
+      await marketingApi.updateIdeaStatus(idea.id, status);
+      setStatusNote(`Marked "${idea.title}" as ${status}.`);
+      await fetchIdeas();
+    } catch (err) {
+      setError(`Status update failed: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setActionLoading(false);
     }
@@ -113,11 +143,55 @@ export const ContentStudioView: React.FC<ContentStudioProps> = ({ onSwitchToManu
     }
   };
 
+  const handleSaveScriptEdit = async () => {
+    if (!selectedIdea || !selectedScript) return;
+    try {
+      setActionLoading(true);
+      setError(null);
+      const updated = await marketingApi.updateScript(selectedIdea.id, activeVersion, editScriptText);
+      setSelectedScript(updated);
+      setIsEditingScript(false);
+      setStatusNote(`Saved manual edit to ${activeVersion} script.`);
+    } catch (err) {
+      setError(`Script edit failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleRunQA = async (idea: IdeaItem) => {
+    try {
+      setActionLoading(true);
+      setError(null);
+      const report = await marketingApi.evaluateQA(idea.id);
+      setQaReport(report);
+      setStatusNote(`QA Decision: ${report.decision}`);
+    } catch (err) {
+      setError(`QA audit failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handlePlanCreative = async (scriptId: string) => {
+    try {
+      setActionLoading(true);
+      setError(null);
+      await marketingApi.triggerVisualPlanning(scriptId);
+      setStatusNote('Creative visual direction generated and attached to render pipeline.');
+    } catch (err) {
+      setError(`Creative planning failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const handleTriggerVideoPipeline = async (idea: IdeaItem) => {
     try {
       setIsGeneratingVideo(true);
       setError(null);
-      await marketingApi.generateVideo(idea.id);
+      const res = await marketingApi.generateVideo(idea.id);
+      setStatusNote(res.message);
       await fetchVideoStatus();
       await fetchIdeas();
     } catch (err) {
@@ -135,24 +209,31 @@ export const ContentStudioView: React.FC<ContentStudioProps> = ({ onSwitchToManu
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-bold text-white tracking-tight">Content Studio</h1>
             <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 font-mono">
-              Ideation, Scriptwriting & Video Bridge
+              Ideation, Script Editing, QA & Video Bridge
             </span>
           </div>
           <p className="text-xs text-zinc-400 mt-1 max-w-xl">
-            Develop original content concepts, inspect multi-length conversational scripts, and trigger automated video rendering directly.
+            Develop concepts, review and edit multi-length scripts inline, run QA audits, and dispatch kinetic 60fps video rendering.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={onSwitchToManualEditor}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-medium border border-zinc-700 transition-colors"
-          >
-            <Sliders size={14} className="text-purple-400" />
-            <span>Open Scene Editor</span>
+        <button
+          onClick={onSwitchToManualEditor}
+          className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-medium border border-zinc-700 transition-colors"
+        >
+          <Sliders size={14} className="text-purple-400" />
+          <span>Open Scene Editor</span>
+        </button>
+      </div>
+
+      {statusNote && (
+        <div className="p-3 rounded-lg bg-indigo-950/40 border border-indigo-500/30 text-indigo-300 text-xs flex items-center justify-between">
+          <span>{statusNote}</span>
+          <button onClick={() => setStatusNote(null)} className="text-zinc-400 hover:text-white">
+            Dismiss
           </button>
         </div>
-      </div>
+      )}
 
       {error && (
         <div className="p-3.5 rounded-lg bg-red-950/40 border border-red-500/30 text-red-300 text-xs flex items-center gap-2">
@@ -180,9 +261,9 @@ export const ContentStudioView: React.FC<ContentStudioProps> = ({ onSwitchToManu
         </button>
       </div>
 
-      {/* Two Column Workspace: Ideas Roster (Left) & Script / Video Studio (Right) */}
+      {/* Workspace Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Left Column: Ideas List (5 cols) */}
+        {/* Left: Ideas Roster */}
         <div className="lg:col-span-5 space-y-3">
           <div className="flex items-center justify-between px-1">
             <span className="text-xs font-semibold text-white">Content Ideas ({ideas.length})</span>
@@ -192,7 +273,7 @@ export const ContentStudioView: React.FC<ContentStudioProps> = ({ onSwitchToManu
             </button>
           </div>
 
-          <div className="space-y-2.5 max-h-[720px] overflow-y-auto pr-1">
+          <div className="space-y-2.5 max-h-[760px] overflow-y-auto pr-1">
             {ideas.map((idea) => {
               const isSelected = selectedIdea?.id === idea.id;
               return (
@@ -211,6 +292,8 @@ export const ContentStudioView: React.FC<ContentStudioProps> = ({ onSwitchToManu
                     </span>
                     <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono uppercase ${
                       idea.status === 'published' ? 'bg-emerald-500/10 text-emerald-400' :
+                      idea.status === 'approved' ? 'bg-emerald-500/10 text-emerald-300' :
+                      idea.status === 'rejected' ? 'bg-red-500/10 text-red-400' :
                       idea.status === 'in-production' ? 'bg-amber-500/10 text-amber-400' :
                       idea.status === 'scripted' ? 'bg-indigo-500/10 text-indigo-400' :
                       'bg-zinc-800 text-zinc-400'
@@ -232,35 +315,48 @@ export const ContentStudioView: React.FC<ContentStudioProps> = ({ onSwitchToManu
           </div>
         </div>
 
-        {/* Right Column: Script Inspector & Video Generation Bridge (7 cols) */}
+        {/* Right: Active Idea, Script Editor, QA Gate & Video Preview */}
         <div className="lg:col-span-7 space-y-5">
           {selectedIdea ? (
             <div className="p-5 rounded-xl bg-zinc-900/80 border border-zinc-800 space-y-5">
-              {/* Selected Idea Details */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
+              {/* HITL Controls Header */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-indigo-400 uppercase tracking-wider font-mono">
-                    Active Idea Focus
+                    Active Concept Review
                   </span>
-                  <div className="flex items-center gap-2">
-                    {!selectedScript && (
-                      <button
-                        onClick={() => handleWriteScript(selectedIdea)}
-                        disabled={actionLoading}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition-colors"
-                      >
-                        <FileText size={13} />
-                        <span>Write Multi-Length Script</span>
-                      </button>
-                    )}
-
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={() => handleIdeaDecision(selectedIdea, 'approved')}
+                      disabled={actionLoading}
+                      className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/60 text-emerald-300 border border-emerald-500/30 text-xs font-medium"
+                    >
+                      <ThumbsUp size={12} />
+                      <span>Approve</span>
+                    </button>
+                    <button
+                      onClick={() => handleIdeaDecision(selectedIdea, 'rejected')}
+                      disabled={actionLoading}
+                      className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900/60 text-red-300 border border-red-500/30 text-xs font-medium"
+                    >
+                      <ThumbsDown size={12} />
+                      <span>Reject</span>
+                    </button>
+                    <button
+                      onClick={() => handleRunQA(selectedIdea)}
+                      disabled={actionLoading}
+                      className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs font-medium"
+                    >
+                      <ShieldCheck size={12} className="text-amber-400" />
+                      <span>Run QA</span>
+                    </button>
                     <button
                       onClick={() => handleTriggerVideoPipeline(selectedIdea)}
                       disabled={isGeneratingVideo}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-medium shadow-sm transition-colors"
                     >
                       <Film size={13} />
-                      <span>{isGeneratingVideo ? 'Dispatching...' : 'Render Video with Dreams'}</span>
+                      <span>{isGeneratingVideo ? 'Dispatching...' : 'Render Video'}</span>
                     </button>
                   </div>
                 </div>
@@ -273,53 +369,122 @@ export const ContentStudioView: React.FC<ContentStudioProps> = ({ onSwitchToManu
                 </div>
               </div>
 
-              {/* Script Inspector */}
+              {/* QA Decision Report */}
+              {qaReport && (
+                <div className="p-4 rounded-xl bg-zinc-950/90 border border-zinc-800 space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-white flex items-center gap-1.5">
+                      <ShieldCheck size={14} className="text-indigo-400" />
+                      <span>Quality Assurance Audit</span>
+                    </span>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono uppercase font-bold ${
+                      qaReport.decision === 'APPROVED' ? 'bg-emerald-500/15 text-emerald-400' :
+                      qaReport.decision === 'NEEDS_REVISION' ? 'bg-amber-500/15 text-amber-400' :
+                      'bg-red-500/15 text-red-400'
+                    }`}>
+                      {qaReport.decision}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-zinc-300">{qaReport.explanation}</p>
+                  <div className="grid grid-cols-3 gap-2 pt-1 text-[10px] font-mono text-zinc-400">
+                    <div>Script: <span className="text-white">{qaReport.scores.scriptQuality}</span></div>
+                    <div>Factual: <span className="text-white">{qaReport.scores.factualAccuracy}</span></div>
+                    <div>Authenticity: <span className="text-white">{qaReport.scores.authenticity}</span></div>
+                  </div>
+                </div>
+              )}
+
+              {/* Script Inspector & Inline Editor */}
               {selectedScript ? (
                 <div className="space-y-4 pt-4 border-t border-zinc-800">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <FileText size={16} className="text-indigo-400" />
                       <span className="text-xs font-semibold text-white">Multi-Length Script</span>
+                      <button
+                        onClick={() => handlePlanCreative(selectedScript.id)}
+                        disabled={actionLoading}
+                        className="flex items-center gap-1 px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[10px] font-medium border border-zinc-700"
+                      >
+                        <Palette size={11} className="text-purple-400" />
+                        <span>Plan Visuals</span>
+                      </button>
                     </div>
 
-                    {/* Version Switcher Tabs */}
                     <div className="flex items-center p-0.5 rounded-lg bg-zinc-950 border border-zinc-800">
                       {(['fifteenSeconds', 'thirtySeconds', 'sixtySeconds'] as const).map((ver) => (
                         <button
                           key={ver}
-                          onClick={() => setActiveVersion(ver)}
+                          onClick={() => {
+                            setActiveVersion(ver);
+                            setIsEditingScript(false);
+                          }}
                           className={`px-3 py-1 rounded-md text-[11px] font-medium transition-all ${
                             activeVersion === ver
                               ? 'bg-indigo-600 text-white font-semibold'
                               : 'text-zinc-400 hover:text-white'
                           }`}
                         >
-                          {ver === 'fifteenSeconds' ? '15s Reel' : ver === 'thirtySeconds' ? '30s Short' : '60s Video'}
+                          {ver === 'fifteenSeconds' ? '15s' : ver === 'thirtySeconds' ? '30s' : '60s'}
                         </button>
                       ))}
                     </div>
                   </div>
 
-                  {/* Active Script Content */}
                   <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 space-y-3">
                     <div className="flex items-center justify-between text-[11px] text-zinc-400">
                       <span>Word count: {selectedScript.versions[activeVersion].wordCount} words</span>
-                      <span className="font-mono text-emerald-400">
-                        Readability: {selectedScript.readingGradeLevel} | Auth: {selectedScript.authenticityScore}%
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-emerald-400">
+                          {selectedScript.readingGradeLevel} | Auth: {selectedScript.authenticityScore}%
+                        </span>
+                        {!isEditingScript ? (
+                          <button
+                            onClick={() => {
+                              setEditScriptText(selectedScript.versions[activeVersion].text);
+                              setIsEditingScript(true);
+                            }}
+                            className="flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700"
+                          >
+                            <Edit3 size={11} />
+                            <span>Edit</span>
+                          </button>
+                        ) : (
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={handleSaveScriptEdit}
+                              className="flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white"
+                            >
+                              <Save size={11} />
+                              <span>Save</span>
+                            </button>
+                            <button
+                              onClick={() => setIsEditingScript(false)}
+                              className="flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-800 text-zinc-300"
+                            >
+                              <X size={11} />
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="text-xs text-white leading-relaxed font-sans whitespace-pre-wrap">
-                      {selectedScript.versions[activeVersion].text}
-                    </div>
+                    {isEditingScript ? (
+                      <textarea
+                        value={editScriptText}
+                        onChange={(e) => setEditScriptText(e.target.value)}
+                        rows={6}
+                        className="w-full bg-zinc-900 border border-indigo-500/40 rounded-lg p-3 text-xs text-white focus:outline-none"
+                      />
+                    ) : (
+                      <div className="text-xs text-white leading-relaxed font-sans whitespace-pre-wrap">
+                        {selectedScript.versions[activeVersion].text}
+                      </div>
+                    )}
 
                     <div className="pt-2 border-t border-zinc-800 text-[11px] text-zinc-400">
                       <strong className="text-zinc-300">Visual Directions:</strong>{' '}
                       {selectedScript.versions[activeVersion].visualNotes}
-                    </div>
-
-                    <div className="pt-2 border-t border-zinc-800 text-[11px] text-zinc-400">
-                      <strong className="text-zinc-300">Call To Action:</strong> {selectedScript.callToAction}
                     </div>
                   </div>
                 </div>
@@ -332,21 +497,23 @@ export const ContentStudioView: React.FC<ContentStudioProps> = ({ onSwitchToManu
                     disabled={actionLoading}
                     className="text-xs text-indigo-400 hover:text-indigo-300 font-medium"
                   >
-                    Click to generate 15s, 30s, and 60s script variations
+                    Generate 15s, 30s, and 60s script variations
                   </button>
                 </div>
               )}
 
-              {/* Video Generation Pipeline Status & Live Player */}
+              {/* Video Pipeline Monitor & Live Player */}
               <div className="pt-4 border-t border-zinc-800 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Video size={16} className="text-purple-400" />
                     <span className="text-xs font-semibold text-white">Dreams Video Engine Bridge</span>
                   </div>
-                  <span className="text-[10px] text-zinc-400 font-mono">
-                    Target: output/final.mp4
-                  </span>
+                  {videoStatus?.progress && (
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-indigo-300 font-mono">
+                      Stage: {videoStatus.progress.stage || videoStatus.progress.status}
+                    </span>
+                  )}
                 </div>
 
                 {videoStatus?.videoExists ? (
@@ -354,12 +521,12 @@ export const ContentStudioView: React.FC<ContentStudioProps> = ({ onSwitchToManu
                     <div className="aspect-[9/16] max-w-xs mx-auto rounded-xl overflow-hidden bg-black border border-zinc-700 shadow-xl relative">
                       <video
                         controls
-                        src={videoStatus.videoUrl || '/media/final.mp4'}
+                        src={`${videoStatus.videoUrl || '/media/final.mp4'}?v=${videoStatus.progress?.updatedAt || ''}`}
                         className="w-full h-full object-contain"
                       />
                     </div>
                     <div className="text-center text-xs text-emerald-400 font-medium">
-                      Rendered video ready for preview and distribution.
+                      Rendered video ready (output/final.mp4).
                     </div>
                   </div>
                 ) : (
@@ -367,7 +534,7 @@ export const ContentStudioView: React.FC<ContentStudioProps> = ({ onSwitchToManu
                     <Video size={24} className="mx-auto text-zinc-500" />
                     <div className="text-xs text-zinc-300 font-medium">No rendered output video detected yet.</div>
                     <p className="text-[11px] text-zinc-400 max-w-sm mx-auto">
-                      Click "Render Video with Dreams" above to trigger automated visual planning, Voicebox audio generation, and final MP4 composition.
+                      Click "Render Video" above to run 60fps animation planning, Voicebox narration, and MP4 composition for "{selectedIdea.title}".
                     </p>
                   </div>
                 )}
@@ -375,7 +542,7 @@ export const ContentStudioView: React.FC<ContentStudioProps> = ({ onSwitchToManu
             </div>
           ) : (
             <div className="p-12 text-center text-zinc-400 text-xs border border-dashed border-zinc-800 rounded-xl">
-              Select a content concept from the left panel to inspect script variations and video rendering.
+              Select a content concept from the left panel to review, edit scripts, run QA, and render videos.
             </div>
           )}
         </div>
