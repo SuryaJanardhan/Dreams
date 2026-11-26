@@ -19,8 +19,24 @@ import {
   EXAMPLE_SRT,
   EXAMPLE_TOPIC
 } from '@/src/utils/promptTemplates.ts';
+import { Sidebar, DashboardSection } from '@/src/components/marketing/Sidebar.tsx';
+import { OverviewView } from '@/src/views/marketing/OverviewView.tsx';
+import { AgentsView } from '@/src/views/marketing/AgentsView.tsx';
+import { ContentStudioView } from '@/src/views/marketing/ContentStudioView.tsx';
+import { TrendView } from '@/src/views/marketing/TrendView.tsx';
+import { CalendarView } from '@/src/views/marketing/CalendarView.tsx';
+import { SocialAccountsView } from '@/src/views/marketing/SocialAccountsView.tsx';
+import { AudienceView } from '@/src/views/marketing/AudienceView.tsx';
+import { AnalyticsView } from '@/src/views/marketing/AnalyticsView.tsx';
+import { BrandView } from '@/src/views/marketing/BrandView.tsx';
+import { WorkflowsView } from '@/src/views/marketing/WorkflowsView.tsx';
+import { ExperimentsView } from '@/src/views/marketing/ExperimentsView.tsx';
+import { SettingsView } from '@/src/views/marketing/SettingsView.tsx';
 
 const App: React.FC = () => {
+  const [appMode, setAppMode] = useState<'command-centre' | 'scene-studio'>('command-centre');
+  const [activeSection, setActiveSection] = useState<DashboardSection>('overview');
+
   const [appState, setAppState] = useState<AppState>(() => {
     // Check for manual mode opt-out first
     const manualModePref = localStorage.getItem('manual_mode_opt_out');
@@ -324,13 +340,45 @@ const App: React.FC = () => {
 
       {/* Main App Container - Only rendered on Desktop (md+) */}
       <div className="hidden md:contents">
-        {appState === AppState.WELCOME ? (
+        {appMode === 'command-centre' ? (
+          <div className="w-full h-screen flex bg-zinc-950 text-white overflow-hidden">
+            <Sidebar
+              activeSection={activeSection}
+              onSelectSection={setActiveSection}
+              onSwitchToManualEditor={() => setAppMode('scene-studio')}
+            />
+            <main className="flex-1 flex flex-col h-full overflow-hidden bg-zinc-950">
+              {activeSection === 'overview' && <OverviewView onNavigate={setActiveSection} />}
+              {activeSection === 'team' && <AgentsView />}
+              {activeSection === 'studio' && (
+                <ContentStudioView onSwitchToManualEditor={() => setAppMode('scene-studio')} />
+              )}
+              {activeSection === 'trends' && (
+                <TrendView onNavigateToStudio={() => setActiveSection('studio')} />
+              )}
+              {activeSection === 'calendar' && <CalendarView />}
+              {activeSection === 'social' && <SocialAccountsView />}
+              {activeSection === 'audience' && <AudienceView />}
+              {activeSection === 'analytics' && <AnalyticsView />}
+              {activeSection === 'brand' && <BrandView />}
+              {activeSection === 'workflows' && <WorkflowsView />}
+              {activeSection === 'experiments' && <ExperimentsView />}
+              {activeSection === 'settings' && (
+                <SettingsView onSwitchToManualEditor={() => setAppMode('scene-studio')} />
+              )}
+            </main>
+          </div>
+        ) : appState === AppState.WELCOME ? (
           <WelcomeScreen onComplete={handleWelcomeComplete} />
         ) : (
           <div className="w-full h-screen flex flex-col bg-gray-950 text-white overflow-hidden relative">
             {/* Header */}
             {!isFullScreen && appState !== AppState.UPLOAD && (
-              <AppHeader onResetAuth={handleResetAuth} onNewProject={handleNewProject} />
+              <AppHeader
+                onResetAuth={handleResetAuth}
+                onNewProject={handleNewProject}
+                onSwitchToCommandCentre={() => setAppMode('command-centre')}
+              />
             )}
 
             {/* Main Content Area */}

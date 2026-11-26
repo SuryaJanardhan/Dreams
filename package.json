@@ -47,6 +47,7 @@
   },
   "scripts": {
     "automation": "node --import tsx src/automation/main.ts",
+    "marketing:server": "node --import tsx src/marketing/server.ts",
     "approval:process": "node --import tsx src/automation/approval/main.ts",
     "diagnose:credentials": "node --import tsx src/automation/credential-diagnostics.ts",
     "admin:reset-sheet-drafts": "node --import tsx src/automation/sheet-admin.ts reset-drafts",
