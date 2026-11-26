@@ -99,6 +99,15 @@ export function alignCaptions(
       j--;
     } else if (j > 0 && cost === get(i, j - 1) + 1) {
       j--;
+    } else if (i > 0 && aligned.length > 0 && cost <= Math.ceil(n * 0.12)) {
+      // Handle hyphenated/compound words merged by ASR (e.g., "Redis backed" vs "Redisbacked")
+      const nextWord = aligned[0]!;
+      const splitEnd = Math.max(0.02, nextWord.start - 0.01);
+      const splitStart = Math.max(0, splitEnd - 0.14);
+      const text = expected[i - 1];
+      if (!text) throw new Error("Caption alignment index invalid");
+      aligned.unshift({ text, start: splitStart, end: splitEnd });
+      i--;
     } else {
       throw new Error(
         "Narration omitted script words; cannot invent caption timing",

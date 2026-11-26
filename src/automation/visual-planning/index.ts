@@ -763,10 +763,65 @@ export function completeVisualPlanActions(
   const visible = new Set<string>();
   const expanded: TimelineAction[] = [];
   const introducing = new Set(["create", "reveal", "draw"]);
+  const boxMap = new Map(world.map((obj) => [obj.id, obj.box]));
+  const kindMap = new Map(world.map((obj) => [obj.id, obj.kind]));
+
+  const clearCollidingVisible = (
+    incomingIds: string[],
+    beatId: string,
+    anchor: string,
+    suffix: string,
+  ) => {
+    const newIds = incomingIds.filter((id) => !visible.has(id));
+    if (newIds.length === 0) return;
+
+    const hasIncomingTable = newIds.some((id) => kindMap.get(id) === "table");
+    const colliding = new Set<string>();
+    for (const activeId of visible) {
+      if (incomingIds.includes(activeId)) continue;
+      const activeBox = boxMap.get(activeId);
+      if (!activeBox) continue;
+      if (hasIncomingTable || kindMap.get(activeId) === "table") {
+        colliding.add(activeId);
+        continue;
+      }
+      for (const inId of newIds) {
+        const inBox = boxMap.get(inId);
+        if (inBox && overlapRatio(activeBox, inBox) > 0.12) {
+          colliding.add(activeId);
+          break;
+        }
+      }
+    }
+
+    // Also enforce max 7 simultaneously visible objects
+    while (visible.size - colliding.size + newIds.length > 7) {
+      const oldest = [...visible].find((id) => !colliding.has(id) && !incomingIds.includes(id));
+      if (!oldest) break;
+      colliding.add(oldest);
+    }
+
+    if (colliding.size > 0) {
+      const toRemove = [...colliding];
+      expanded.push({
+        id: `auto-clear-${suffix}`.slice(0, 51),
+        beatId,
+        action: "remove",
+        objectIds: toRemove,
+        anchor,
+        motion: "soft-exit",
+      });
+      toRemove.forEach((id) => visible.delete(id));
+    }
+  };
+
   for (const action of timeline) {
     const missing = action.objectIds.filter((id) => !visible.has(id));
-    if (missing.length && !introducing.has(action.action))
-      for (const id of missing)
+    if (missing.length) {
+      clearCollidingVisible(missing, action.beatId, action.anchor, action.id);
+    }
+    if (missing.length && !introducing.has(action.action)) {
+      for (const id of missing) {
         expanded.push({
           id: `auto-reveal-${id}-${action.id}`,
           beatId: action.beatId,
@@ -775,7 +830,13 @@ export function completeVisualPlanActions(
           anchor: action.anchor,
           motion: "soft-enter",
         });
+        visible.add(id);
+      }
+    }
     expanded.push(action);
+    for (const placement of action.layout ?? []) {
+      boxMap.set(placement.objectId, placement.box);
+    }
     if (introducing.has(action.action))
       action.objectIds.forEach((id) => visible.add(id));
     if (action.action === "remove")
