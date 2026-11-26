@@ -13,6 +13,7 @@ import type {
   ValidatedAsset,
   VisualObject,
   VisualPlan,
+  VisualThemePreset,
   Workspace,
 } from "../domain.js";
 import type { Config } from "../operations/config.js";
@@ -58,6 +59,25 @@ const css = `
 #captions{position:absolute;left:50px;top:1540px;width:980px;min-height:140px;max-height:260px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 16px;padding:8px;font-size:50px;line-height:1.24;font-weight:800;text-align:center;color:#1e293b;overflow:hidden}
 #captions span{display:inline-block;padding:2px 8px;border-radius:8px;transition:transform 0.08s,color 0.08s;color:#334155}
 #captions span.active{color:#111827;background:#fed034;border-radius:10px;box-shadow:0 4px 16px rgba(254,208,52,0.75);font-weight:900;transform:translateY(-2px) scale(1.1)}
+#hook-banner{position:absolute;left:56px;right:56px;top:1410px;background:#151515;color:#f8fafc;border:3.5px solid #fed034;border-radius:18px;padding:14px 22px;display:flex;align-items:center;gap:16px;box-shadow:0 12px 28px rgba(0,0,0,0.22);z-index:95;pointer-events:none;transform-origin:center}
+#hook-banner .hook-badge{background:#fed034;color:#111827;font-size:15px;font-weight:900;letter-spacing:1.2px;padding:6px 12px;border-radius:8px;text-transform:uppercase;shrink:0;white-space:nowrap}
+#hook-banner .hook-headline{font-size:24px;line-height:1.2;font-weight:800;color:#ffffff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body[data-theme="split-comparison"]{background-image:radial-gradient(rgba(15,23,42,0.16) 1.5px, transparent 1.5px),linear-gradient(90deg, rgba(40,120,208,0.06) 0 50%, rgba(231,197,54,0.08) 50% 100%);background-size:28px 28px, 100% 100%}
+body[data-theme="terminal-dark"]{background-color:#0b1120;background-image:radial-gradient(rgba(148,163,184,0.18) 1.5px, transparent 1.5px);background-size:28px 28px;color:#e2e8f0}
+body[data-theme="terminal-dark"] .badge-pill{background:#38bdf8;color:#0f172a}
+body[data-theme="terminal-dark"] .badge-sub{color:#94a3b8}
+body[data-theme="terminal-dark"] .card-node,body[data-theme="terminal-dark"] .designed-card{background:#111827;color:#f8fafc;border-color:color-mix(in srgb,var(--accent) 75%,#475569)}
+body[data-theme="terminal-dark"] .card-node .object-detail{color:#cbd5e1}
+body[data-theme="terminal-dark"] .object{color:#f8fafc}
+body[data-theme="terminal-dark"] .ink{stroke:#cbd5e1}
+body[data-theme="terminal-dark"] .paper-fill{fill:#1e293b}
+body[data-theme="terminal-dark"] .semantic-fill{fill:color-mix(in srgb,var(--accent) 26%,#0f172a)}
+body[data-theme="terminal-dark"] .connector-base{stroke:rgba(226,232,240,0.16)}
+body[data-theme="terminal-dark"] .table-row{background:#0f172a;border-top-color:#334155;color:#f1f5f9}
+body[data-theme="terminal-dark"] .table-row:nth-child(even){background:#1e293b}
+body[data-theme="terminal-dark"] .table-row[data-row="0"]{background:#1e293b;color:#38bdf8}
+body[data-theme="terminal-dark"] #captions span{color:#cbd5e1}
+body[data-theme="terminal-dark"] #captions span.active{color:#0f172a;background:#38bdf8;box-shadow:0 4px 16px rgba(56,189,248,0.65)}
 `;
 
 interface PositionedObject {
@@ -102,11 +122,21 @@ async function imageData(assets: ValidatedAsset[]) {
     ),
   );
 }
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 async function setupPage(
   page: Page,
   config: Pick<Config, "root">,
+  content: ContentPlan,
   plan: VisualPlan,
   assets: ValidatedAsset[],
+  theme: VisualThemePreset,
 ) {
   const font = await readFile(
     resolve(config.root, "fonts/BalsamiqSans-Bold.ttf"),
@@ -115,9 +145,14 @@ async function setupPage(
   const objects = plan.world
     .map((object) => renderObject(object, plan.proposedPrimitives, images))
     .join("");
+  const badgeSub = escapeHtml((content.type || "deep dive").toUpperCase());
+  const hookHeadline = escapeHtml(content.title || "System Breakdown");
   await page.setContent(
-    `<style>${css.replace("__FONT__", font.toString("base64"))}</style><div id="progress-container"><div id="progress-bar"></div></div><div id="header-badge"><span class="badge-pill">SYSTEM ARCHITECTURE</span><span class="badge-sub">DEEP DIVE</span></div><div id="yellow"></div><div id="black"></div><div id="scene"><div id="camera"><svg id="connectors"></svg><div id="objects">${objects}</div></div></div><div id="captions"></div>`,
+    `<style>${css.replace("__FONT__", font.toString("base64"))}</style><div id="progress-container"><div id="progress-bar"></div></div><div id="header-badge"><span class="badge-pill">SYSTEM ARCHITECTURE</span><span class="badge-sub">${badgeSub}</span></div><div id="yellow"></div><div id="black"></div><div id="scene"><div id="camera"><svg id="connectors"></svg><div id="objects">${objects}</div></div></div><div id="hook-banner"><span class="hook-badge">${badgeSub}</span><div class="hook-headline">${hookHeadline}</div></div><div id="captions"></div>`,
   );
+  await page.evaluate((activeTheme) => {
+    document.body.dataset.theme = activeTheme;
+  }, theme);
   await page.waitForFunction(() =>
     [...document.images].every((image) => image.complete),
   );
@@ -135,6 +170,21 @@ async function setFrame(
       const progressBar = document.getElementById("progress-bar");
       if (progressBar && duration > 0) {
         progressBar.style.width = `${Math.min(100, (time / duration) * 100)}%`;
+      }
+      const hookBanner = document.getElementById("hook-banner");
+      if (hookBanner) {
+        if (time <= 1.45) {
+          const enter = Math.min(1, time / 0.22);
+          const exit = time > 1.1 ? Math.max(0, 1 - (time - 1.1) / 0.35) : 1;
+          const opacity = enter * exit;
+          const scale = 0.9 + 0.1 * enter;
+          const slideY = (1 - exit) * -28;
+          hookBanner.style.opacity = String(opacity);
+          hookBanner.style.transform = `translateY(${slideY}px) scale(${scale})`;
+          hookBanner.style.display = "flex";
+        } else {
+          hookBanner.style.display = "none";
+        }
       }
       const camera = document.getElementById("camera");
       if (!camera) throw new Error("Missing camera root");
@@ -529,7 +579,22 @@ export interface RenderOptions {
   config: Pick<Config, "root">;
   signal: AbortSignal;
   assets?: ValidatedAsset[];
+  theme?: VisualThemePreset;
   log?: (message: string) => void;
+}
+function resolveTheme(plan: ContentPlan, requested?: VisualThemePreset): VisualThemePreset {
+  const envTheme = process.env.LOCAL_VISUAL_THEME;
+  if (
+    envTheme === "whiteboard-editorial" ||
+    envTheme === "terminal-dark" ||
+    envTheme === "split-comparison"
+  ) {
+    return envTheme;
+  }
+  if (requested) return requested;
+  if (plan.type === "comparison") return "split-comparison";
+  if (plan.type === "scenario") return "terminal-dark";
+  return "whiteboard-editorial";
 }
 export async function renderVideo(
   _plan: ContentPlan,
@@ -540,6 +605,7 @@ export async function renderVideo(
   options: RenderOptions,
 ): Promise<RenderedVideo> {
   const { signal, config } = options;
+  const activeTheme = resolveTheme(_plan, options.theme);
   const compiled = compileTimeline(visualPlan, track);
   const phrases = captionPhrases(track.words);
   const configuredBrowser = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
@@ -560,7 +626,7 @@ export async function renderVideo(
   const abort = () => void browser.close();
   signal.addEventListener("abort", abort, { once: true });
   try {
-    await setupPage(page, config, visualPlan, options.assets ?? []);
+    await setupPage(page, config, _plan, visualPlan, options.assets ?? [], activeTheme);
     const sampleTimes = [
       0.05,
       ...compiled.actions.flatMap((item) => [
@@ -680,34 +746,54 @@ export async function renderVideo(
       signal.removeEventListener("abort", stop);
     }
 
-    const cueTimes = compiled.actions
-      .filter((item) =>
-        [
+    const cueEvents: Array<{ at: number; action: string }> = [];
+    for (const item of compiled.actions) {
+      if (
+        ![
+          "create",
+          "reveal",
           "transfer",
+          "reflow",
+          "branch",
           "mutate",
           "row-insert",
           "lock",
+          "unlock",
           "fail",
+          "expire",
           "succeed",
-        ].includes(item.action),
-      )
-      .map((item) => item.at)
-      .filter(
-        (time, index, times) =>
-          index === 0 || time - (times[index - 1] ?? 0) >= 4,
-      )
-      .slice(0, 4);
-    const cueInputs = cueTimes.flatMap((time) => [
-      "-f",
-      "lavfi",
-      "-i",
-      `sine=frequency=720:sample_rate=48000:duration=0.08,volume=0.025,adelay=${Math.round(time * 1000)}|${Math.round(time * 1000)}`,
-    ]);
-    const cueLabels = cueTimes
-      .map((_time, index) => `[${index + 3}:a]`)
+        ].includes(item.action)
+      ) {
+        continue;
+      }
+      const prev = cueEvents.at(-1);
+      if (!prev || item.at - prev.at >= 2.2) {
+        cueEvents.push({ at: item.at, action: item.action });
+      }
+      if (cueEvents.length >= 8) break;
+    }
+    const cueInputs = cueEvents.flatMap(({ at, action }) => {
+      const delay = Math.round(at * 1000);
+      let synth = `sine=frequency=600:sample_rate=48000:duration=0.07,afade=t=out:st=0.02:d=0.05,volume=0.028`;
+      if (action === "fail" || action === "expire") {
+        synth = `sine=frequency=185:sample_rate=48000:duration=0.14,afade=t=out:st=0.03:d=0.11,volume=0.04`;
+      } else if (action === "succeed" || action === "unlock") {
+        synth = `sine=frequency=880:sample_rate=48000:duration=0.09,afade=t=out:st=0.02:d=0.07,volume=0.032`;
+      } else if (action === "transfer" || action === "reflow" || action === "branch") {
+        synth = `sine=frequency=460:sample_rate=48000:duration=0.11,afade=t=in:st=0:d=0.02,afade=t=out:st=0.04:d=0.07,volume=0.024`;
+      }
+      return [
+        "-f",
+        "lavfi",
+        "-i",
+        `${synth},adelay=${delay}|${delay}`,
+      ];
+    });
+    const cueLabels = cueEvents
+      .map((_event, index) => `[${index + 3}:a]`)
       .join("");
-    const cueMix = cueTimes.length
-      ? `${cueLabels}amix=inputs=${cueTimes.length}:duration=longest:normalize=0[cues];`
+    const cueMix = cueEvents.length
+      ? `${cueLabels}amix=inputs=${cueEvents.length}:duration=longest:normalize=0[cues];`
       : "anullsrc=r=48000:cl=stereo[cues];";
     await command(
       "ffmpeg",

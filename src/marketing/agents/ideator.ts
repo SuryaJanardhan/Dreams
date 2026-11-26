@@ -19,6 +19,27 @@ const ideationSchema = z.object({
   ),
 });
 
+function charTrigrams(text: string): Set<string> {
+  const clean = text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const grams = new Set<string>();
+  for (let i = 0; i <= clean.length - 3; i++) {
+    grams.add(clean.slice(i, i + 3));
+  }
+  return grams;
+}
+
+export function computeConceptSimilarity(a: string, b: string): number {
+  const gramsA = charTrigrams(a);
+  const gramsB = charTrigrams(b);
+  if (gramsA.size === 0 || gramsB.size === 0) return 0;
+  let intersection = 0;
+  for (const g of gramsA) {
+    if (gramsB.has(g)) intersection++;
+  }
+  const union = gramsA.size + gramsB.size - intersection;
+  return union === 0 ? 0 : intersection / union;
+}
+
 export class ContentIdeator {
   constructor(
     private readonly router: MultiTierAIRouter,
@@ -27,7 +48,8 @@ export class ContentIdeator {
 
   async generateIdeas(customTopic?: string): Promise<ContentIdea[]> {
     const brand = this.store.getBrand();
-    const existingIdeas = this.store.getIdeas().map((i) => i.title);
+    const existing = this.store.getIdeas();
+    const existingIdeas = existing.map((i) => i.title);
     const recentTrends = this.store.getTrends().slice(0, 5);
 
     const prompt = `You are the Content Ideation Agent for "${brand.name}".
@@ -40,8 +62,8 @@ Recent high-signal trends: ${JSON.stringify(recentTrends)}
 ${customTopic ? `Topic direction: ${customTopic}` : "Generate fresh, original technical educational reel ideas."}
 
 Instructions:
-- Provide high-leverage mental models, real system comparisons, or failure postmortems.
-- Hooks must be natural, intellectually curious, and free from cheesy hype ("mind-blowing", "secret trick").
+- Reframe abstract engineering concepts into concrete system failures, tradeoffs, or performance comparisons.
+- Hooks must provoke immediate curiosity in under 10 words without generic AI clickbait ("mind-blowing", "secret trick").
 - Support diverse formats: ${contentFormats.join(", ")}.
 
 Return JSON matching:
@@ -63,10 +85,25 @@ Return JSON matching:
 
     const result = await this.router.generateStructured(prompt, ideationSchema);
     const generated: ContentIdea[] = [];
+    let rejectedDuplicates = 0;
 
     for (const idea of result.ideas) {
+      const candidateText = `${idea.title} ${idea.mainMessage}`;
+      let maxSim = 0;
+      for (const prev of existing.concat(generated)) {
+        const sim = computeConceptSimilarity(candidateText, `${prev.title} ${prev.mainMessage}`);
+        if (sim > maxSim) maxSim = sim;
+      }
+
+      if (maxSim > 0.48) {
+        rejectedDuplicates++;
+        continue;
+      }
+
+      const deterministicScore = Math.max(0, Math.min(100, Math.round((1 - maxSim) * 100)));
       const added = this.store.addIdea({
         ...idea,
+        originalityScore: deterministicScore,
         status: "draft",
       });
       generated.push(added);
@@ -75,7 +112,7 @@ Return JSON matching:
     this.store.logActivity(
       "ideator",
       "Generated Content Ideas",
-      `Conceived ${generated.length} original ideas with originality grading.`,
+      `Added ${generated.length} non-duplicate concepts (filtered ${rejectedDuplicates} overlapping drafts).`,
       "success",
     );
 

@@ -335,13 +335,34 @@ export const marketingApi = {
     return res.json();
   },
 
-  async generateVideo(ideaId: string): Promise<{ jobId: string; status: string; message: string }> {
+  async generateVideo(
+    ideaId: string,
+    theme?: 'whiteboard-editorial' | 'terminal-dark' | 'split-comparison',
+  ): Promise<{ jobId: string; status: string; message: string }> {
     const res = await fetch(`${API_BASE}/video/generate`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ideaId }),
+      headers: mutationHeaders(),
+      body: JSON.stringify({ ideaId, ...(theme ? { theme } : {}) }),
     });
     if (!res.ok) throw new Error(`Generate video failed: ${res.statusText}`);
+    return res.json();
+  },
+
+  async runPublishWorker(): Promise<{ checked: number; published: number; blocked: number; failed: number; details: string[] }> {
+    const res = await fetch(`${API_BASE}/workers/publish-due`, {
+      method: 'POST',
+      headers: mutationHeaders(false),
+    });
+    if (!res.ok) throw new Error(`Publish worker failed: ${res.statusText}`);
+    return res.json();
+  },
+
+  async syncAnalytics(): Promise<{ syncedPosts: number; fetchedComments: number; skippedReason?: string }> {
+    const res = await fetch(`${API_BASE}/workers/sync-analytics`, {
+      method: 'POST',
+      headers: mutationHeaders(false),
+    });
+    if (!res.ok) throw new Error(`Analytics sync failed: ${res.statusText}`);
     return res.json();
   },
 

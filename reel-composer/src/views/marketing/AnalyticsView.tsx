@@ -76,6 +76,30 @@ export const AnalyticsView: React.FC = () => {
 
         <div className="flex items-center gap-3">
           <button
+            onClick={async () => {
+              try {
+                setAuditing(true);
+                const sync = await marketingApi.syncAnalytics();
+                if (sync.skippedReason) {
+                  setError(`Sync status: ${sync.skippedReason}`);
+                } else {
+                  setError(`Synced ${sync.syncedPosts} post(s) and ${sync.fetchedComments} comment(s).`);
+                }
+                await fetchAnalytics();
+              } catch (err) {
+                setError(err instanceof Error ? err.message : String(err));
+              } finally {
+                setAuditing(false);
+              }
+            }}
+            disabled={auditing}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-medium border border-zinc-700 transition-colors"
+          >
+            <RefreshCw size={14} className={auditing ? 'animate-spin' : ''} />
+            <span>Sync Live Metrics</span>
+          </button>
+
+          <button
             onClick={fetchAnalytics}
             disabled={loading}
             className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-medium border border-zinc-700 transition-colors"

@@ -5,7 +5,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { MarketingStore } from "./store/index.js";
 import { MultiTierAIRouter } from "./ai/router.js";
 import { MarketingTeamOrchestrator } from "./agents/orchestrator.js";
+import { evaluateStatSignificance } from "./agents/growth-experimenter.js";
 import { VideoPipelineBridge } from "./bridge.js";
+import { processDueScheduledPosts } from "./workers/publish-worker.js";
+import { syncPublishedMetrics } from "./workers/analytics-sync.js";
 
 function isRealEnvValue(value: string | undefined): boolean {
   if (!value) return false;
@@ -373,13 +376,13 @@ export function createMarketingApp(store = new MarketingStore(), router = new Mu
   // 13. Video Pipeline Bridge
   app.post("/api/video/generate", async (req, res) => {
     try {
-      const { ideaId } = req.body;
+      const { ideaId, theme } = req.body;
       const idea = store.getIdeas().find((i) => i.id === ideaId);
       if (!idea) return res.status(404).json({ error: "Idea not found" });
 
       const script = store.getScript(ideaId);
       const creativeDirection = script ? store.getCreativeDirection(script.id) : undefined;
-      const result = await bridge.triggerVideoGeneration(idea, script, creativeDirection);
+      const result = await bridge.triggerVideoGeneration(idea, script, creativeDirection, theme);
       store.updateIdeaStatus(ideaId, "in-production");
       res.json(result);
     } catch (err) {
@@ -432,11 +435,50 @@ export function createMarketingApp(store = new MarketingStore(), router = new Mu
     });
   });
 
+  // 16. Statistical Experiment Winner Evaluation & Workers
+  app.post("/api/experiments/:id/evaluate", (req, res) => {
+    const { variantA, variantB } = req.body || {};
+    if (!variantA || !variantB) {
+      return res.status(400).json({ error: "variantA {views, conversions} and variantB {views, conversions} are required" });
+    }
+    const stats = evaluateStatSignificance(variantA, variantB);
+    const updated = store.updateExperiment(req.params.id, {
+      status: stats.winner === "inconclusive" ? "inconclusive" : "completed",
+      winner: stats.winner === "inconclusive" ? "none" : stats.winner,
+      lessonsLearned: `Confidence: ${stats.confidencePercent}%, Relative Lift: ${stats.liftPercent}%`,
+    });
+    if (!updated) return res.status(404).json({ error: "Experiment not found" });
+    res.json({ experiment: updated, statistics: stats });
+  });
+
+  app.post("/api/workers/publish-due", async (_req, res) => {
+    try {
+      const summary = await processDueScheduledPosts(store);
+      res.json(summary);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.post("/api/workers/sync-analytics", async (_req, res) => {
+    try {
+      const result = await syncPublishedMetrics(store);
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
   return app;
 }
 
 export function startServer(port = Number(process.env.PORT) || 4000) {
-  const app = createMarketingApp();
+  const store = new MarketingStore();
+  const app = createMarketingApp(store);
+  const workerTimer = setInterval(() => {
+    void processDueScheduledPosts(store).catch(() => {});
+  }, 60_000);
+  workerTimer.unref();
   return app.listen(port, () => {
     console.log(`[Marketing Server] Control Plane listening on http://localhost:${port}`);
   });

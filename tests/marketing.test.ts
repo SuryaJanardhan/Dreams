@@ -5,6 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MarketingStore } from "../src/marketing/store/index.js";
 import { createMarketingApp } from "../src/marketing/server.js";
+import { computeConceptSimilarity } from "../src/marketing/agents/ideator.js";
+import { scoreCreatorPainFit } from "../src/marketing/agents/trend-researcher.js";
+import { evaluateStatSignificance } from "../src/marketing/agents/growth-experimenter.js";
 
 test("MarketingStore initializes with valid brand seeds and aggregates overview metrics", () => {
   const tempDir = mkdtempSync(join(tmpdir(), "dreams-marketing-test-"));
@@ -210,6 +213,79 @@ test("Marketing API enforces DASHBOARD_API_TOKEN when configured", async () => {
   } finally {
     if (previousToken === undefined) delete process.env.DASHBOARD_API_TOKEN;
     else process.env.DASHBOARD_API_TOKEN = previousToken;
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test("Deterministic dedup, creator pain scorer, statistical experiment eval, and worker endpoints", async () => {
+  assert.ok(
+    computeConceptSimilarity(
+      "JWT authentication vs server sessions",
+      "JWT authentication vs server-side sessions",
+    ) > 0.5,
+  );
+  assert.ok(
+    computeConceptSimilarity(
+      "JWT authentication",
+      "Postgres MVCC vacuum freezing",
+    ) < 0.25,
+  );
+
+  assert.ok(
+    scoreCreatorPainFit("Why Redis Connection Pools Leak Under Latency") >
+      scoreCreatorPainFit("Announcing v2.4.1 release notes"),
+  );
+
+  assert.equal(
+    evaluateStatSignificance({ views: 50, conversions: 10 }, { views: 50, conversions: 20 }).winner,
+    "inconclusive",
+  );
+  const sig = evaluateStatSignificance(
+    { views: 1000, conversions: 420 },
+    { views: 1000, conversions: 560 },
+  );
+  assert.equal(sig.winner, "variantB");
+  assert.equal(sig.confidencePercent, 99);
+
+  const tempDir = mkdtempSync(join(tmpdir(), "dreams-marketing-workers-test-"));
+  try {
+    const store = new MarketingStore(tempDir);
+    const app = createMarketingApp(store);
+    const server = app.listen(0);
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("Invalid address");
+    const port = address.port;
+
+    try {
+      const expId = store.getExperiments()[0]!.id;
+      const evalRes = await fetch(`http://localhost:${port}/api/experiments/${expId}/evaluate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          variantA: { views: 1000, conversions: 380 },
+          variantB: { views: 1000, conversions: 510 },
+        }),
+      });
+      assert.equal(evalRes.status, 200);
+      const evalBody = await evalRes.json();
+      assert.equal(evalBody.statistics.winner, "variantB");
+      assert.equal(evalBody.experiment.winner, "variantB");
+
+      const pubRes = await fetch(`http://localhost:${port}/api/workers/publish-due`, {
+        method: "POST",
+      });
+      assert.equal(pubRes.status, 200);
+
+      const syncRes = await fetch(`http://localhost:${port}/api/workers/sync-analytics`, {
+        method: "POST",
+      });
+      assert.equal(syncRes.status, 200);
+      const syncBody = await syncRes.json();
+      assert.equal(syncBody.syncedPosts, 0);
+    } finally {
+      server.close();
+    }
+  } finally {
     rmSync(tempDir, { recursive: true, force: true });
   }
 });

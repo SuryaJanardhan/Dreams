@@ -113,6 +113,12 @@ for (const topic of ["API", "Load Balancer", "Cache"])
         {
           config: { root: process.cwd() },
           signal,
+          theme:
+            topic === "Load Balancer"
+              ? "terminal-dark"
+              : topic === "Cache"
+                ? "split-comparison"
+                : "whiteboard-editorial",
         },
       );
       assert.equal(result.fps, 60);

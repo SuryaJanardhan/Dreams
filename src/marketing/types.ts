@@ -134,6 +134,9 @@ export interface ScheduledPost {
   videoUrl?: string;
   error?: string;
   publishedUrl?: string;
+  publishedPostId?: string;
+  retryCount?: number;
+  lastAttemptAt?: string;
 }
 
 export interface AudienceFeedback {

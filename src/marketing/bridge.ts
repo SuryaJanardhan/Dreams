@@ -20,6 +20,7 @@ export class VideoPipelineBridge {
         idea: ContentIdea,
         script?: MultiLengthScript,
         creativeDirection?: CreativeDirection,
+        theme?: "whiteboard-editorial" | "terminal-dark" | "split-comparison",
     ): Promise<PipelineTriggerResult> {
         const narrationText = script?.versions.sixtySeconds.text || idea.mainMessage;
         const mappedType =
@@ -66,6 +67,7 @@ export class VideoPipelineBridge {
                         LOCAL_TOPIC_NARRATION: narrationText,
                         LOCAL_TOPIC_AUDIENCE: idea.targetAudience,
                         LOCAL_TOPIC_TYPE: mappedType,
+                        ...(theme ? { LOCAL_VISUAL_THEME: theme } : {}),
                         ...(creativeDirection
                             ? { LOCAL_CREATIVE_DIRECTION: JSON.stringify(creativeDirection) }
                             : {}),

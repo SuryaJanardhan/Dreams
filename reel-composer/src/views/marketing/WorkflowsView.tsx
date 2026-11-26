@@ -133,14 +133,35 @@ export const WorkflowsView: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={fetchJobs}
-          disabled={loading}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-medium border border-zinc-700 transition-colors"
-        >
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-          <span>Sync Jobs</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={async () => {
+              try {
+                const summary = await marketingApi.runPublishWorker();
+                setError(
+                  summary.details.length
+                    ? `Publish Worker Tick: ${summary.details.join(' | ')}`
+                    : 'Publish Worker Tick: no scheduled posts due right now.'
+                );
+              } catch (err) {
+                setError(err instanceof Error ? err.message : String(err));
+              }
+            }}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition-colors"
+          >
+            <Zap size={14} />
+            <span>Run Publish Tick</span>
+          </button>
+
+          <button
+            onClick={fetchJobs}
+            disabled={loading}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-medium border border-zinc-700 transition-colors"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            <span>Sync Jobs</span>
+          </button>
+        </div>
       </div>
 
       {error && (

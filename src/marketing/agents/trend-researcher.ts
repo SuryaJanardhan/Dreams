@@ -22,6 +22,22 @@ interface LiveFeedSignal {
   title: string;
   url: string;
   engagement: string;
+  painFitScore: number;
+}
+
+export function scoreCreatorPainFit(title: string): number {
+  const lower = title.toLowerCase();
+  let score = 50;
+  if (/\b(vs|versus|why|fail|crash|outage|bug|leak|slow|latency|scale|cache|lock|database|auth|security|queue|memory|postgres|redis|kafka|api)\b/.test(lower)) {
+    score += 32;
+  }
+  if (/\b(how|don't|stop|mistake|broken|cost|benchmark)\b/.test(lower)) {
+    score += 18;
+  }
+  if (/\b(release notes|changelog|announcing v\d|hiring|Show HN|Launch HN)\b/i.test(title)) {
+    score -= 22;
+  }
+  return Math.max(0, Math.min(100, score));
 }
 
 async function fetchLiveDeveloperSignals(): Promise<{ signals: LiveFeedSignal[]; sourceNotes: string[] }> {
@@ -50,11 +66,13 @@ async function fetchLiveDeveloperSignals(): Promise<{ signals: LiveFeedSignal[];
       let count = 0;
       for (const item of items) {
         if (item?.title) {
+          const title = String(item.title);
           signals.push({
             source: "Hacker News",
-            title: String(item.title),
+            title,
             url: item.url || `https://news.ycombinator.com/item?id=${item.id}`,
             engagement: `${item.score || 0} points, ${item.descendants || 0} comments`,
+            painFitScore: scoreCreatorPainFit(title),
           });
           count++;
         }
@@ -85,6 +103,7 @@ async function fetchLiveDeveloperSignals(): Promise<{ signals: LiveFeedSignal[];
             title: article.title,
             url: article.url,
             engagement: `${article.public_reactions_count || 0} reactions, ${article.comments_count || 0} comments`,
+            painFitScore: scoreCreatorPainFit(article.title),
           });
           count++;
         }
@@ -95,6 +114,7 @@ async function fetchLiveDeveloperSignals(): Promise<{ signals: LiveFeedSignal[];
     sourceNotes.push(`Dev.to API unavailable: ${err instanceof Error ? err.message : String(err)}`);
   }
 
+  signals.sort((a, b) => b.painFitScore - a.painFitScore);
   return { signals, sourceNotes };
 }
 

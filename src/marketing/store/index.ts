@@ -406,6 +406,14 @@ export class MarketingStore {
     return item;
   }
 
+  updateExperiment(id: string, updates: Partial<GrowthExperiment>): GrowthExperiment | null {
+    const exp = this.data.experiments.find((e) => e.id === id);
+    if (!exp) return null;
+    Object.assign(exp, updates);
+    this.save();
+    return exp;
+  }
+
   // Agent Activities Accessors
   getActivities(limit = 40): AgentActivity[] {
     return this.data.activities.slice(0, limit);

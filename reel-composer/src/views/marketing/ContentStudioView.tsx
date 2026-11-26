@@ -44,6 +44,7 @@ export const ContentStudioView: React.FC<ContentStudioProps> = ({ onSwitchToManu
   const [editScriptText, setEditScriptText] = useState('');
 
   // Video Bridge State
+  const [selectedTheme, setSelectedTheme] = useState<'' | 'whiteboard-editorial' | 'terminal-dark' | 'split-comparison'>('');
   const [videoStatus, setVideoStatus] = useState<{
     videoExists: boolean;
     videoUrl: string | null;
@@ -190,7 +191,10 @@ export const ContentStudioView: React.FC<ContentStudioProps> = ({ onSwitchToManu
     try {
       setIsGeneratingVideo(true);
       setError(null);
-      const res = await marketingApi.generateVideo(idea.id);
+      const res = await marketingApi.generateVideo(
+        idea.id,
+        selectedTheme || undefined,
+      );
       setStatusNote(res.message);
       await fetchVideoStatus();
       await fetchIdeas();
@@ -350,6 +354,17 @@ export const ContentStudioView: React.FC<ContentStudioProps> = ({ onSwitchToManu
                       <ShieldCheck size={12} className="text-amber-400" />
                       <span>Run QA</span>
                     </button>
+                    <select
+                      value={selectedTheme}
+                      onChange={(e) => setSelectedTheme(e.target.value as any)}
+                      title="Visual Theme Preset"
+                      className="bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-[11px] text-zinc-200 focus:outline-none focus:border-indigo-500"
+                    >
+                      <option value="">Theme: Auto</option>
+                      <option value="whiteboard-editorial">Whiteboard</option>
+                      <option value="terminal-dark">Terminal Dark</option>
+                      <option value="split-comparison">Split VS</option>
+                    </select>
                     <button
                       onClick={() => handleTriggerVideoPipeline(selectedIdea)}
                       disabled={isGeneratingVideo}

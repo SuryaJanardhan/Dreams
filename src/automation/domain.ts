@@ -42,6 +42,12 @@ export const contentTypes = [
   "scenario",
 ] as const;
 export type ContentType = (typeof contentTypes)[number];
+export const visualThemePresets = [
+  "whiteboard-editorial",
+  "terminal-dark",
+  "split-comparison",
+] as const;
+export type VisualThemePreset = (typeof visualThemePresets)[number];
 export interface SourceLink {
   url: string;
   title: string;
