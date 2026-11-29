@@ -152,6 +152,22 @@ export class Publisher {
     }
     if (persistenceError) throw persistenceError;
   }
+
+  async publishSinglePlatform(
+    platform: Platform,
+    video: RenderedVideo,
+    plan: ContentPlan,
+    workspace: Workspace,
+    record: (result: Publication) => Promise<void> = async () => {},
+  ): Promise<Publication> {
+    if (platform === "youtube") {
+      return this.youtube(video, plan, record);
+    }
+    const staging = await this.stage(video, workspace);
+    return platform === "instagram"
+      ? this.instagram(staging, plan, record)
+      : this.facebook(staging, plan, record);
+  }
   private async youtube(
     video: RenderedVideo,
     plan: ContentPlan,

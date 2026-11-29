@@ -1,5 +1,9 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
+import { Publisher } from "../../automation/publishing/index.js";
+import { Http } from "../../automation/operations/http.js";
+import type { ContentPlan, Publication, RenderedVideo, Workspace } from "../../automation/domain.js";
+import type { Config } from "../../automation/operations/config.js";
 import type { MarketingStore } from "../store/index.js";
 
 function isRealEnvValue(value: string | undefined): boolean {
@@ -19,13 +23,34 @@ function hasCredentialsFor(platform: "youtube" | "instagram" | "facebook"): bool
   if (platform === "instagram") {
     return (
       isRealEnvValue(process.env.INSTAGRAM_ACCOUNT_ID) &&
-      isRealEnvValue(process.env.INSTAGRAM_ACCESS_TOKEN)
+      isRealEnvValue(process.env.INSTAGRAM_ACCESS_TOKEN) &&
+      isRealEnvValue(process.env.SUPABASE_URL) &&
+      isRealEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY)
     );
   }
   return (
     isRealEnvValue(process.env.FACEBOOK_PAGE_ID) &&
-    isRealEnvValue(process.env.FACEBOOK_ACCESS_TOKEN)
+    isRealEnvValue(process.env.FACEBOOK_ACCESS_TOKEN) &&
+    isRealEnvValue(process.env.SUPABASE_URL) &&
+    isRealEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY)
   );
+}
+
+function buildPublisherConfig(rootDir: string): Config {
+  return {
+    root: rootDir,
+    GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || "",
+    GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET || "",
+    YOUTUBE_REFRESH_TOKEN: process.env.YOUTUBE_REFRESH_TOKEN || "",
+    INSTAGRAM_ACCOUNT_ID: process.env.INSTAGRAM_ACCOUNT_ID || "",
+    INSTAGRAM_ACCESS_TOKEN: process.env.INSTAGRAM_ACCESS_TOKEN || "",
+    FACEBOOK_PAGE_ID: process.env.FACEBOOK_PAGE_ID || "",
+    FACEBOOK_ACCESS_TOKEN: process.env.FACEBOOK_ACCESS_TOKEN || "",
+    GRAPH_API_VERSION: process.env.GRAPH_API_VERSION || "v21.0",
+    SUPABASE_URL: process.env.SUPABASE_URL || "",
+    SUPABASE_BUCKET: process.env.SUPABASE_BUCKET || "dreams-videos",
+    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY || "",
+  } as unknown as Config;
 }
 
 let activeWorkerLock = false;
@@ -89,7 +114,6 @@ export async function processDueScheduledPosts(
         }
       }
 
-      // QA gate validation
       const qa = store.getQAReport(post.contentId);
       if (qa && qa.decision === "REJECTED") {
         store.updateScheduledPost(post.id, {
@@ -101,7 +125,6 @@ export async function processDueScheduledPosts(
         continue;
       }
 
-      // Video asset check
       const videoPath = resolve(rootDir, "output", "final.mp4");
       if (!existsSync(videoPath)) {
         store.updateScheduledPost(post.id, {
@@ -115,13 +138,12 @@ export async function processDueScheduledPosts(
         continue;
       }
 
-      // Credential verification gate
       if (!hasCredentialsFor(post.platform)) {
         store.updateScheduledPost(post.id, {
           status: "failed",
           retryCount: retryCount + 1,
           lastAttemptAt: new Date().toISOString(),
-          error: `Missing real OAuth credentials for ${post.platform} in environment.`,
+          error: `Missing real OAuth/staging credentials for ${post.platform} in environment.`,
         });
         summary.failed++;
         summary.details.push(`${post.id}: ${post.platform} OAuth credentials unavailable.`);
@@ -140,15 +162,73 @@ export async function processDueScheduledPosts(
         status: "publishing",
         lastAttemptAt: new Date().toISOString(),
       });
-      // When live credentials and PUBLISH_EXECUTE=true are set, delegate upload via Publisher boundary
-      store.logActivity(
-        "social-manager",
-        "Publish Worker Verified",
-        `Verified preflight for "${post.title}" on ${post.platform}. Ready for live Publisher dispatch.`,
-        "success",
-      );
-      summary.published++;
-      summary.details.push(`${post.id}: verified for dispatch.`);
+
+      const controller = new AbortController();
+      const publisher = new Publisher(buildPublisherConfig(rootDir), new Http(() => controller.signal));
+      const workspace: Workspace = {
+        path: resolve(rootDir, "output"),
+        file: (name: string) => resolve(rootDir, "output", name),
+        cleanup: async () => [],
+      };
+      const video: RenderedVideo = {
+        path: videoPath,
+        duration: 50,
+        width: 1080,
+        height: 1920,
+        fps: 60,
+        grade: 90,
+      };
+      const copy = { title: post.title, description: post.caption };
+      const plan: ContentPlan = {
+        type: "comparison",
+        title: post.title,
+        narration: post.caption,
+        beats: [],
+        copies: { youtube: copy, instagram: copy, facebook: copy },
+        research: { mode: "fixture-research", summary: post.title, sources: [] },
+        grade: 90,
+      };
+
+      try {
+        const result: Publication = await publisher.publishSinglePlatform(
+          post.platform,
+          video,
+          plan,
+          workspace,
+        );
+        if (result.state === "Published") {
+          store.updateScheduledPost(post.id, {
+            status: "published",
+            publishedPostId: result.id,
+            publishedUrl: result.url,
+          });
+          store.logActivity(
+            "social-manager",
+            "Published Scheduled Post",
+            `Published "${post.title}" to ${post.platform} (${result.url}).`,
+            "success",
+          );
+          summary.published++;
+          summary.details.push(`${post.id}: published ${result.url}`);
+        } else {
+          store.updateScheduledPost(post.id, {
+            status: "failed",
+            retryCount: retryCount + 1,
+            error: result.detail,
+          });
+          summary.failed++;
+          summary.details.push(`${post.id}: ${result.state} - ${result.detail}`);
+        }
+      } catch (pubErr) {
+        const msg = pubErr instanceof Error ? pubErr.message : String(pubErr);
+        store.updateScheduledPost(post.id, {
+          status: "failed",
+          retryCount: retryCount + 1,
+          error: msg,
+        });
+        summary.failed++;
+        summary.details.push(`${post.id}: failed - ${msg}`);
+      }
     }
 
     return summary;
