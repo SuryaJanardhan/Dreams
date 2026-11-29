@@ -37,10 +37,10 @@ const css = `
 .object{position:absolute;opacity:0;transform-origin:center;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#151515;overflow:hidden;container-type:size;box-sizing:border-box}
 .card-node{background:#ffffff;border:3.5px solid #151515;border-radius:18px;box-shadow:6px 7px 0 color-mix(in srgb,var(--accent) 30%,rgba(20,20,24,0.12));padding:8px 10px}
 .card-indicator{position:absolute;top:8px;right:8px;width:12px;height:12px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent),0 0 16px var(--accent)}
-.card-node.focused{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent),0 0 26px color-mix(in srgb,var(--accent) 55%,transparent),8px 11px 0 color-mix(in srgb,var(--accent) 45%,#151515)}
-.card-node.failing{border-color:#cf4e46;box-shadow:0 0 0 4px rgba(207,78,70,0.45),0 0 28px rgba(207,78,70,0.5),7px 9px 0 #cf4e46}
-.card-node.succeeding{border-color:#3f8f62;box-shadow:0 0 0 4px rgba(63,143,98,0.45),0 0 28px rgba(63,143,98,0.48),7px 9px 0 #3f8f62}
-.card-node.expiring{border-style:dashed;border-color:#d97706;box-shadow:0 0 0 3px rgba(231,197,54,0.55),0 0 22px rgba(231,197,54,0.45)}
+.card-node.focused{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent),0 0 34px color-mix(in srgb,var(--accent) 65%,transparent),10px 14px 0 color-mix(in srgb,var(--accent) 50%,#151515);z-index:20}
+.card-node.failing{border-color:#cf4e46;box-shadow:0 0 0 4px rgba(207,78,70,0.55),0 0 32px rgba(207,78,70,0.6),8px 10px 0 #cf4e46}
+.card-node.succeeding{border-color:#3f8f62;box-shadow:0 0 0 4px rgba(63,143,98,0.55),0 0 32px rgba(63,143,98,0.58),8px 10px 0 #3f8f62}
+.card-node.expiring{border-style:dashed;border-color:#d97706;box-shadow:0 0 0 3px rgba(231,197,54,0.6),0 0 26px rgba(231,197,54,0.5)}
 .card-node .illustration{width:100%;height:calc(100% - 46px);max-height:58%;overflow:visible}
 .card-node .object-label{font-size:clamp(17px,8cqw,28px);line-height:1.12;font-weight:700;white-space:normal;overflow-wrap:anywhere;max-width:100%;max-height:26%;overflow:hidden}
 .card-node .object-detail{font-size:clamp(12px,5.5cqw,19px);line-height:1.15;font-weight:500;margin-top:2px;max-width:100%;max-height:18%;overflow:hidden;color:#444}
@@ -59,7 +59,7 @@ const css = `
 #captions{position:absolute;left:50px;top:1540px;width:980px;min-height:140px;max-height:260px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 16px;padding:8px;font-size:50px;line-height:1.24;font-weight:800;text-align:center;color:#1e293b;overflow:hidden}
 #captions span{display:inline-block;padding:2px 8px;border-radius:8px;transition:transform 0.08s,color 0.08s;color:#334155}
 #captions span.active{color:#111827;background:#fed034;border-radius:10px;box-shadow:0 4px 16px rgba(254,208,52,0.75);font-weight:900;transform:translateY(-2px) scale(1.1)}
-#hook-banner{position:absolute;left:56px;right:56px;top:1410px;background:#151515;color:#f8fafc;border:3.5px solid #fed034;border-radius:18px;padding:14px 22px;display:flex;align-items:center;gap:16px;box-shadow:0 12px 28px rgba(0,0,0,0.22);z-index:95;pointer-events:none;transform-origin:center}
+#hook-banner{position:absolute;left:48px;right:48px;top:92px;background:rgba(15,23,42,0.94);color:#f8fafc;border:3.5px solid #fed034;border-radius:18px;padding:14px 22px;display:flex;align-items:center;gap:16px;box-shadow:0 14px 34px rgba(0,0,0,0.34);z-index:95;pointer-events:none;transform-origin:center}
 #hook-banner .hook-badge{background:#fed034;color:#111827;font-size:15px;font-weight:900;letter-spacing:1.2px;padding:6px 12px;border-radius:8px;text-transform:uppercase;shrink:0;white-space:nowrap}
 #hook-banner .hook-headline{font-size:24px;line-height:1.2;font-weight:800;color:#ffffff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body[data-theme="split-comparison"]{background-image:radial-gradient(rgba(15,23,42,0.16) 1.5px, transparent 1.5px),linear-gradient(90deg, rgba(40,120,208,0.06) 0 50%, rgba(231,197,54,0.08) 50% 100%);background-size:28px 28px, 100% 100%}
@@ -173,12 +173,12 @@ async function setFrame(
       }
       const hookBanner = document.getElementById("hook-banner");
       if (hookBanner) {
-        if (time <= 1.45) {
-          const enter = Math.min(1, time / 0.22);
-          const exit = time > 1.1 ? Math.max(0, 1 - (time - 1.1) / 0.35) : 1;
+        if (time <= 1.85) {
+          const enter = Math.min(1, 0.88 + (time / 0.18) * 0.12);
+          const exit = time > 1.45 ? Math.max(0, 1 - (time - 1.45) / 0.4) : 1;
           const opacity = enter * exit;
-          const scale = 0.9 + 0.1 * enter;
-          const slideY = (1 - exit) * -28;
+          const scale = 0.94 + 0.06 * enter + Math.sin(time * 4.5) * 0.012;
+          const slideY = (1 - exit) * -32;
           hookBanner.style.opacity = String(opacity);
           hookBanner.style.transform = `translateY(${slideY}px) scale(${scale})`;
           hookBanner.style.display = "flex";
@@ -188,15 +188,15 @@ async function setFrame(
       }
       const camera = document.getElementById("camera");
       if (!camera) throw new Error("Missing camera root");
-      // Subtle continuous breathing Ken-Burns feel so wide shots never look frozen
+      // Expressive continuous breathing + subtle orbital drift so scenes feel alive
       const breathScale =
-        state.camera.scale + 0.008 * (0.5 - 0.5 * Math.cos(time * 0.75));
+        state.camera.scale + 0.022 * (0.5 - 0.5 * Math.cos(time * 0.85));
       const minCamX = 900 * (1 - breathScale);
       const minCamY = 1250 * (1 - breathScale);
       const driftX =
-        state.camera.x + Math.sin(time * 0.6) * (breathScale > 1.002 ? 3 : 0);
+        state.camera.x + Math.sin(time * 0.72) * (breathScale > 1.002 ? 7 : 0);
       const driftY =
-        state.camera.y + Math.cos(time * 0.48) * (breathScale > 1.002 ? 3 : 0);
+        state.camera.y + Math.cos(time * 0.54) * (breathScale > 1.002 ? 7 : 0);
       const camX = Math.max(minCamX, Math.min(0, driftX));
       const camY = Math.max(minCamY, Math.min(0, driftY));
       camera.style.transform = `translate(${camX}px,${camY}px) scale(${breathScale})`;
@@ -210,46 +210,60 @@ async function setFrame(
         (object) => object.visible && object.focus > 0.35,
       );
 
-      for (const object of state.objects) {
+      for (const [objIndex, object] of state.objects.entries()) {
         const node = nodes.get(object.id);
         if (!node) continue;
         const settle =
           object.internal?.action === "settle"
-            ? Math.sin(object.internal.progress * Math.PI) * 0.022
+            ? Math.sin(object.internal.progress * Math.PI) * 0.032
             : 0;
+        const dir = objIndex % 3;
+        const invOpacity = 1 - object.opacity;
+        const enterX =
+          object.actionState === "exiting"
+            ? (dir === 1 ? -34 : dir === 2 ? 34 : 0) * invOpacity
+            : (dir === 1 ? -46 : dir === 2 ? 46 : 0) * invOpacity;
         const enterY =
           object.actionState === "exiting"
-            ? (1 - object.opacity) * 28
-            : (1 - object.opacity) * 42;
+            ? invOpacity * -26
+            : (dir === 0 ? 54 : 26) * invOpacity;
+        const enterRot =
+          object.actionState === "exiting"
+            ? invOpacity * (dir === 1 ? -2.2 : 2.2)
+            : invOpacity * (dir === 1 ? -2.8 : dir === 2 ? 2.8 : 0);
         const floatY =
           object.visible && object.opacity > 0.8
-            ? Math.sin(time * 2.4 + object.box.x * 0.015) * 4.2
+            ? Math.sin(time * 2.6 + objIndex * 1.15) * 5.8
+            : 0;
+        const floatRot =
+          object.visible && object.opacity > 0.8
+            ? Math.sin(time * 1.7 + objIndex * 0.9) * 0.55
             : 0;
 
         // Horizontal warning shake during fail action (smoothly damped to 0)
         const p = object.actionProgress ?? 0;
         const failShakeX =
           object.actionState === "failing" && p > 0 && p < 1
-            ? Math.sin(p * Math.PI * 6) * (1 - p) * 10
+            ? Math.sin(p * Math.PI * 8) * (1 - p) * 14
             : 0;
         // Scale pop on succeed or warning pulse on expire
         const successPop =
           object.actionState === "succeeding" && p > 0 && p < 1
-            ? Math.sin(p * Math.PI) * 0.055
+            ? Math.sin(p * Math.PI) * 0.085
             : 0;
         const expirePulse =
           object.actionState === "expiring"
-            ? Math.sin(time * 7) * 0.014
+            ? Math.sin(time * 8.5) * 0.022
             : 0;
 
         const isFocused = object.focus > 0.35;
-        const focusPulse = isFocused ? 1 + Math.sin(time * 3.8) * 0.018 : 1;
-        const unfocusedScale = anyFocused && !isFocused ? 0.96 : 1;
+        const focusPulse = isFocused ? 1 + Math.sin(time * 4.2) * 0.032 : 1;
+        const unfocusedScale = anyFocused && !isFocused ? 0.94 : 1;
         const unfocusedOpacity =
-          anyFocused && !isFocused ? object.opacity * 0.72 : object.opacity;
+          anyFocused && !isFocused ? object.opacity * 0.62 : object.opacity;
         const springPop =
           object.opacity > 0 && object.opacity < 1
-            ? Math.sin(object.opacity * Math.PI) * 0.045
+            ? Math.sin(object.opacity * Math.PI) * 0.07
             : 0;
         const scale =
           (object.scale + settle + springPop + successPop + expirePulse) *
@@ -262,7 +276,8 @@ async function setFrame(
           width: `${object.box.width}px`,
           height: `${object.box.height}px`,
           opacity: object.visible ? String(unfocusedOpacity) : "0",
-          transform: `translate(${failShakeX}px, ${enterY + floatY}px) scale(${scale})`,
+          filter: anyFocused && !isFocused ? "blur(1px)" : "none",
+          transform: `translate(${enterX + failShakeX}px, ${enterY + floatY}px) rotate(${enterRot + floatRot}deg) scale(${scale})`,
         });
         node.dataset.focus = String(object.focus);
         node.dataset.semantic = object.semantic;
@@ -774,13 +789,13 @@ export async function renderVideo(
     }
     const cueInputs = cueEvents.flatMap(({ at, action }) => {
       const delay = Math.round(at * 1000);
-      let synth = `sine=frequency=600:sample_rate=48000:duration=0.07,afade=t=out:st=0.02:d=0.05,volume=0.028`;
+      let synth = `aevalsrc=0.024*sin(2*PI*580*t)*exp(-24*t)+0.014*sin(2*PI*870*t)*exp(-30*t):s=48000:d=0.09`;
       if (action === "fail" || action === "expire") {
-        synth = `sine=frequency=185:sample_rate=48000:duration=0.14,afade=t=out:st=0.03:d=0.11,volume=0.04`;
+        synth = `aevalsrc=0.036*sin(2*PI*160*t)*exp(-14*t)+0.02*sin(2*PI*110*t)*exp(-10*t):s=48000:d=0.16`;
       } else if (action === "succeed" || action === "unlock") {
-        synth = `sine=frequency=880:sample_rate=48000:duration=0.09,afade=t=out:st=0.02:d=0.07,volume=0.032`;
+        synth = `aevalsrc=0.028*sin(2*PI*660*t)*exp(-18*t)+0.02*sin(2*PI*990*t)*exp(-16*t):s=48000:d=0.12`;
       } else if (action === "transfer" || action === "reflow" || action === "branch") {
-        synth = `sine=frequency=460:sample_rate=48000:duration=0.11,afade=t=in:st=0:d=0.02,afade=t=out:st=0.04:d=0.07,volume=0.024`;
+        synth = `aevalsrc=0.022*sin(2*PI*(340+280*t)*t)*exp(-16*t):s=48000:d=0.13`;
       }
       return [
         "-f",
