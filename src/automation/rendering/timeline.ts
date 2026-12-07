@@ -182,8 +182,74 @@ export function compileTimeline(
     }
     resolvedCamera.push(current);
   }
+  // Bind continuous/stateful actions (transfer, focus, etc.) across the full spoken clause window
+  const continuousActions = new Set([
+    "transfer",
+    "focus",
+    "compare",
+    "highlight-code",
+    "queue-advance",
+  ]);
+  const actionsByBeat = new Map<string, CompiledAction[]>();
+  for (const act of actions) {
+    const group = actionsByBeat.get(act.beatId) ?? [];
+    group.push(act);
+    actionsByBeat.set(act.beatId, group);
+  }
+  for (const beat of track.beats) {
+    const group = (actionsByBeat.get(beat.id) ?? []).sort((a, b) => a.at - b.at);
+    for (let i = 0; i < group.length; i++) {
+      const act = group[i]!;
+      if (!continuousActions.has(act.action)) continue;
+      const nextAt = group[i + 1]?.at ?? beat.end;
+      if (nextAt > act.end) {
+        act.end = Math.min(beat.end, nextAt);
+      }
+    }
+  }
+  const enrichedActions = [...actions];
+  const simVisible = new Set<string>();
+  const introducing = new Set(["create", "reveal", "draw"]);
+  const sortedBase = [...actions].sort((a, b) => a.at - b.at);
+  for (const beat of track.beats) {
+    const beatActions = sortedBase.filter((a) => a.beatId === beat.id);
+    for (const act of beatActions) {
+      if (introducing.has(act.action)) act.objectIds.forEach((id) => simVisible.add(id));
+      if (act.action === "remove") act.objectIds.forEach((id) => simVisible.delete(id));
+    }
+    const beatDur = beat.end - beat.start;
+    if (beatDur > 3.5 && beatActions.length === 1 && simVisible.size >= 1) {
+      const activeIds = [...simVisible];
+      const primary = activeIds[activeIds.length - 1]!;
+      const secondary = activeIds.length >= 2 ? activeIds[activeIds.length - 2]! : primary;
+      const midAt = beat.start + beatDur * 0.38;
+      const lateAt = beat.start + beatDur * 0.72;
+      enrichedActions.push({
+        id: `auto-sync-mid-${beat.id}`,
+        beatId: beat.id,
+        action: activeIds.length >= 2 ? "transfer" : "focus",
+        objectIds: activeIds.length >= 2 ? [secondary, primary] : [primary],
+        anchor: beatActions[0]!.anchor,
+        motion: activeIds.length >= 2 ? "travel-path" : "focus",
+        at: midAt,
+        end: Math.min(beat.end - 0.1, midAt + 1.1),
+        fromLayout: [],
+      });
+      enrichedActions.push({
+        id: `auto-sync-late-${beat.id}`,
+        beatId: beat.id,
+        action: "focus",
+        objectIds: [primary],
+        anchor: beatActions[0]!.anchor,
+        motion: "focus",
+        at: lateAt,
+        end: Math.min(beat.end - 0.05, lateAt + 0.9),
+        fromLayout: [],
+      });
+    }
+  }
   return {
-    actions: actions.sort((a, b) => a.at - b.at),
+    actions: enrichedActions.sort((a, b) => a.at - b.at),
     camera: resolvedCamera,
   };
 }
@@ -191,14 +257,22 @@ export function compileTimeline(
 function clamp(value: number) {
   return Math.max(0, Math.min(1, value));
 }
+function dampedSpring(t: number, damping = 13, stiffness = 175) {
+  const clamped = clamp(t);
+  if (clamped <= 0) return 0;
+  if (clamped >= 1) return 1;
+  const omega = Math.sqrt(stiffness);
+  const zeta = damping / (2 * omega);
+  const decay = Math.exp(-zeta * omega * clamped * 1.15);
+  const freq = omega * Math.sqrt(Math.max(0.05, 1 - zeta * zeta));
+  const raw = 1 - decay * (Math.cos(freq * clamped * 1.15) + (zeta / Math.sqrt(Math.max(0.05, 1 - zeta * zeta))) * Math.sin(freq * clamped * 1.15));
+  return Math.max(0, Math.min(1.06, raw));
+}
 function ease(preset: MotionPreset, value: number) {
   const t = clamp(value);
   switch (preset) {
-    case "soft-enter": {
-      const back = 1.15;
-      const shifted = t - 1;
-      return clamp(1 + (back + 1) * shifted ** 3 + back * shifted ** 2);
-    }
+    case "soft-enter":
+      return dampedSpring(t, 12, 180);
     case "draw-path":
     case "travel-path":
     case "rearrange":
@@ -259,7 +333,7 @@ function targetCamera(
   const bottom = Math.max(...boxes.map((box) => box.y + box.height));
   const centerX = (left + right) / 2;
   const centerY = (top + bottom) / 2;
-  const scale = action.zoom;
+  const scale = Math.min(1.05, action.zoom);
   const rawX = 450 - centerX * scale;
   const rawY = 625 - centerY * scale;
   const minX = 900 * (1 - scale);
@@ -372,15 +446,13 @@ export function evaluateTimelineAt(
       return state ? [state] : [];
     });
     if (["create", "reveal", "draw"].includes(action.action))
-      for (const state of targets) {
+      for (const [idx, state] of targets.entries()) {
         state.visible = true;
-        const clampedRaw = clamp(raw);
-        // Smooth spring overshoot during reveal: rises slightly above 1.0 around 70% then settles at 1.0
-        const back = 1.45;
-        const shifted = clampedRaw - 1;
-        const springScale = 1 + (back + 1) * shifted ** 3 + back * shifted ** 2;
-        state.opacity = Math.max(state.opacity, ease(action.motion, clampedRaw));
-        state.scale = clampedRaw >= 1 ? 1 : interpolate(0.82, 1, springScale);
+        const delay = targets.length > 1 ? Math.min(0.32, idx * 0.14) : 0;
+        const clampedRaw = clamp((raw - delay) / Math.max(0.25, 1 - delay));
+        const springVal = dampedSpring(clampedRaw, 11.5, 185);
+        state.opacity = Math.max(state.opacity, clamp(ease(action.motion, clampedRaw)));
+        state.scale = clampedRaw >= 1 ? 1 : interpolate(0.8, 1, springVal);
         if (clampedRaw < 1) {
           state.actionState = "entering";
           state.actionProgress = clampedRaw;

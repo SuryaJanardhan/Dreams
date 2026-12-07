@@ -123,7 +123,7 @@ test("Marketing REST API serves overview, brand, and video status endpoints", as
       const settingsRes = await fetch(`http://localhost:${port}/api/settings/providers`);
       assert.equal(settingsRes.status, 200);
       const settingsData = await settingsRes.json();
-      assert.equal(settingsData.providers.length, 3);
+      assert.equal(settingsData.providers.length, 2);
       assert.equal(settingsData.recentUsage.length, 1);
 
       // Test /api/jobs and cancellation

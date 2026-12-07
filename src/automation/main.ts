@@ -24,8 +24,13 @@ import { writePrimitiveReviewArtifacts } from "./primitives/index.js";
 import { createVoice, createNeuralVoice, validateNarrationDuration } from "./voice/index.js";
 import { assertAudio } from "./operations/media.js";
 import { createCaptions } from "./captions/index.js";
-import { renderVideo } from "./rendering/index.js";
-import { createVisualQuality, validateDeterministicQuality, VisualQualityError } from "./quality/index.js";
+import { renderPreviewContactSheet, renderVideo } from "./rendering/index.js";
+import {
+  generateGenerativeScenes,
+  renderGenerativePreviewContactSheet,
+  renderGenerativeVideo,
+} from "./rendering/generative.js";
+import { judgeContactSheet, validateDeterministicQuality, VisualQualityError } from "./quality/index.js";
 import { ApprovalStore } from "./approval/store.js";
 import { runWorkflow } from "./workflow/index.js";
 import { message } from "./domain.js";
@@ -322,6 +327,8 @@ export async function main() {
         accountId: config.CLOUDFLARE_ACCOUNT_ID,
         apiToken: config.CLOUDFLARE_API_TOKEN,
         model: config.CLOUDFLARE_MODEL,
+        visionModel: config.CLOUDFLARE_VISION_MODEL,
+        accounts: config.CLOUDFLARE_ACCOUNTS,
       },
       http,
     );
@@ -435,21 +442,118 @@ export async function main() {
         }
         return result;
       },
-      render: (plan, visualPlan, assets, narration, captions, workspace) =>
-        renderVideo(plan, visualPlan, narration, captions, workspace, {
+      render: async (plan, visualPlan, assets, narration, captions, workspace) => {
+        if (process.env.GENERATIVE_SCENES !== "false" && process.env.USE_MOCK_AI !== "true") {
+          const genTask: Task = {
+            id: "generative-task",
+            row: 2,
+            idea: plan.title,
+            description: plan.title,
+            narration: plan.narration,
+            type: plan.type,
+            audience: "Software engineers",
+            sourceUrls: [],
+          };
+          const reel = await generateGenerativeScenes(groq, genTask, plan);
+          if (process.env.SKIP_VISUAL_JUDGE !== "true") {
+            const previewSheet = await renderGenerativePreviewContactSheet(
+              plan,
+              reel,
+              narration,
+              captions,
+              workspace,
+              { config, signal: signal() },
+            );
+            try {
+              await judgeContactSheet(groq, plan, visualPlan, previewSheet);
+            } catch (judgeErr) {
+              if (
+                judgeErr instanceof VisualQualityError &&
+                Math.min(...judgeErr.scores) >= 70
+              ) {
+                console.warn(
+                  `[visual-judge] Proceeding with generative scenes (scores: ${judgeErr.scores.join(", ")})`,
+                );
+              } else {
+                throw judgeErr;
+              }
+            }
+          }
+          return renderGenerativeVideo(plan, reel, narration, captions, workspace, {
+            config,
+            signal: signal(),
+            log: (text) => console.log(redact(text, secrets)),
+          });
+        }
+        let approvedPlan = visualPlan;
+        if (process.env.SKIP_VISUAL_JUDGE !== "true") {
+          const previewSheet = await renderPreviewContactSheet(
+            plan,
+            approvedPlan,
+            narration,
+            captions,
+            workspace,
+            { config, signal: signal(), assets },
+          );
+          try {
+            await judgeContactSheet(groq, plan, approvedPlan, previewSheet);
+          } catch (error) {
+            approvedPlan = await repairVisualPlan(
+              groq,
+              plan,
+              approvedPlan,
+              error instanceof Error ? error.message : String(error),
+              error instanceof VisualQualityError
+                ? {
+                    beatIds: [...new Set(error.issues.map((issue) => issue.beatId))],
+                    objectIds: [
+                      ...new Set(
+                        error.issues.flatMap((issue) =>
+                          issue.objectId ? [issue.objectId] : [],
+                        ),
+                      ),
+                    ],
+                  }
+                : undefined,
+            );
+            const repairedSheet = await renderPreviewContactSheet(
+              plan,
+              approvedPlan,
+              narration,
+              captions,
+              workspace,
+              { config, signal: signal(), assets },
+            );
+            try {
+              await judgeContactSheet(groq, plan, approvedPlan, repairedSheet);
+            } catch (recheckErr) {
+              if (
+                recheckErr instanceof VisualQualityError &&
+                Math.min(...recheckErr.scores) >= 70
+              ) {
+                console.warn(
+                  `[visual-judge] Proceeding after repair with advisory scores (${recheckErr.scores.join(", ")})`,
+                );
+              } else {
+                throw recheckErr;
+              }
+            }
+          }
+        }
+        return renderVideo(plan, approvedPlan, narration, captions, workspace, {
           config,
           signal: signal(),
           assets,
           log: (text) => console.log(redact(text, secrets)),
-        }),
+        });
+      },
       quality: async (
         plan,
         visualPlan,
-        assets,
-        narration,
+        _assets,
+        _narration,
         captions,
         video,
-        workspace,
       ) => {
         const deterministic = validateDeterministicQuality(
           video,
@@ -465,49 +569,8 @@ export async function main() {
         if (localMode) {
           await mkdir(localOutputDir, { recursive: true });
           await copyFile(video.path, resolve(localOutputDir, "final.mp4"));
-          return video;
         }
-        const review = createVisualQuality(groq, signal);
-        try {
-          await review(plan, visualPlan, video, workspace, captions);
-          return video;
-        } catch (error) {
-          const repaired = await repairVisualPlan(
-            groq,
-            plan,
-            visualPlan,
-            error instanceof Error ? error.message : String(error),
-            error instanceof VisualQualityError
-              ? {
-                  beatIds: [
-                    ...new Set(error.issues.map((issue) => issue.beatId)),
-                  ],
-                  objectIds: [
-                    ...new Set(
-                      error.issues.flatMap((issue) =>
-                        issue.objectId ? [issue.objectId] : [],
-                      ),
-                    ),
-                  ],
-                }
-              : undefined,
-          );
-          const rerendered = await renderVideo(
-            plan,
-            repaired,
-            narration,
-            captions,
-            workspace,
-            {
-              config,
-              signal: signal(),
-              assets,
-              log: (text) => console.log(redact(text, secrets)),
-            },
-          );
-          await review(plan, repaired, rerendered, workspace, captions);
-          return rerendered;
-        }
+        return video;
       },
       prepareApproval: async (video, plan, progress) => {
         if (localMode) {

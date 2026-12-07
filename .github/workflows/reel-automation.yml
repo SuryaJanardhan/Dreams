@@ -37,6 +37,13 @@ jobs:
       GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
       GROQ_API_KEYS: ${{ secrets.GROQ_API_KEYS }}
       GROQ_MODEL: "qwen/qwen3.8-27b"
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_MODEL: ${{ secrets.CLOUDFLARE_MODEL || '@cf/google/gemma-4-26b-a4b-it' }}
+      CLOUDFLARE_VISION_MODEL: ${{ secrets.CLOUDFLARE_VISION_MODEL || '@cf/google/gemma-4-26b-a4b-it' }}
+      TTS_VOICE: ${{ secrets.TTS_VOICE || 'en-US-AndrewMultilingualNeural' }}
+      TTS_RATE: ${{ secrets.TTS_RATE || '+4%' }}
+      TTS_PITCH: ${{ secrets.TTS_PITCH || '+0Hz' }}
       ASSEMBLYAI_API_KEY: ${{ secrets.ASSEMBLYAI_API_KEY }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -157,6 +164,7 @@ jobs:
       - name: CPU voice engine
         if: steps.gate.outputs.ready == 'true'
         run: |
+          pip install edge-tts
           pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install -r voicebox/requirements-automation.txt
       - name: Cache model downloads only

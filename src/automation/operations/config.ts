@@ -12,17 +12,33 @@ const environment = z.object({
   GEMINI_API_KEY: z.string().default(""),
   GROQ_API_KEYS: z
     .string()
+    .default("")
     .transform((value) =>
       value
         .split(",")
         .map((key) => key.trim())
         .filter(Boolean),
     )
-    .pipe(z.array(z.string().min(10)).min(1).max(4)),
+    .pipe(z.array(z.string().min(10)).min(0).max(4)),
   GROQ_MODEL: z.string().default("qwen/qwen3.8-27b"),
   CLOUDFLARE_API_TOKEN: z.string().default(""),
   CLOUDFLARE_ACCOUNT_ID: z.string().default("f9b0028ca0fabb23ddc0f9d79933af3b"),
   CLOUDFLARE_MODEL: z.string().default("@cf/google/gemma-4-26b-a4b-it"),
+  CLOUDFLARE_VISION_MODEL: z.string().default("@cf/google/gemma-4-26b-a4b-it"),
+  CLOUDFLARE_ACCOUNTS: z
+    .string()
+    .default("")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((pair) => pair.trim())
+        .filter(Boolean)
+        .map((pair) => {
+          const [accountId = "", apiToken = ""] = pair.split(":");
+          return { accountId: accountId.trim(), apiToken: apiToken.trim() };
+        })
+        .filter((item) => item.accountId && item.apiToken),
+    ),
   ASSEMBLYAI_API_KEY: z.string().min(1),
   SUPABASE_URL: z.url(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
@@ -43,6 +59,9 @@ const environment = z.object({
   VOICEBOX_REFERENCE_TEXT: z.string().trim().min(1),
   VOICEBOX_MODEL_SIZE: z.enum(["1.7B", "0.6B"]).default("1.7B"),
   PYTHON_EXECUTABLE: z.string().default("python"),
+  TTS_VOICE: z.string().default("en-US-AndrewMultilingualNeural"),
+  TTS_RATE: z.string().default("+4%"),
+  TTS_PITCH: z.string().default("+0Hz"),
   SHEET_TAB: z.string().default("Sheet1"),
   GRAPH_API_VERSION: z
     .string()

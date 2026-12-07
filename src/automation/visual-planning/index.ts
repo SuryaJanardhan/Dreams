@@ -12,6 +12,12 @@ import type {
 } from "../domain.js";
 import { twice } from "../operations/http.js";
 import type { StructuredGenerator } from "../ai/index.js";
+import {
+  compileStoryboardToVisualPlan,
+  splitBeatIntoClauses,
+  type SceneArchetype,
+  type SemanticStoryboard,
+} from "./clause-compiler.js";
 
 const semanticColors = [
   "structure",
@@ -152,19 +158,25 @@ export function overlapRatio(first: VisualBox, second: VisualBox) {
 }
 export function resolveOverlaps<T extends { box: VisualBox }>(items: T[]): T[] {
   for (const item of items) {
-    item.box.width = Math.max(80, Math.min(800, item.box.width));
-    item.box.height = Math.max(60, Math.min(600, item.box.height));
-    item.box.x = Math.max(30, Math.min(870 - item.box.width, item.box.x));
-    item.box.y = Math.max(70, Math.min(1220 - item.box.height, item.box.y));
+    item.box.width = Math.max(80, Math.min(760, item.box.width));
+    item.box.height = Math.max(60, Math.min(560, item.box.height));
+    item.box.x = Math.max(40, Math.min(830 - item.box.width, item.box.x));
+    item.box.y = Math.max(70, Math.min(1060 - item.box.height, item.box.y));
   }
 
-  for (let pass = 0; pass < 14; pass++) {
+  for (let pass = 0; pass < 18; pass++) {
     let hadOverlap = false;
     for (let first = 0; first < items.length; first++) {
       for (let second = first + 1; second < items.length; second++) {
         const a = items[first]!;
         const b = items[second]!;
-        if (overlapRatio(a.box, b.box) > 0.08) {
+        const paddedA = {
+          x: a.box.x - 10,
+          y: a.box.y - 10,
+          width: a.box.width + 20,
+          height: a.box.height + 20,
+        };
+        if (overlapRatio(paddedA, b.box) > 0.01) {
           hadOverlap = true;
           const centerAX = a.box.x + a.box.width / 2;
           const centerAY = a.box.y + a.box.height / 2;
@@ -200,10 +212,10 @@ export function resolveOverlaps<T extends { box: VisualBox }>(items: T[]): T[] {
             }
           }
 
-          a.box.x = Math.max(30, Math.min(870 - a.box.width, a.box.x));
-          a.box.y = Math.max(70, Math.min(1220 - a.box.height, a.box.y));
-          b.box.x = Math.max(30, Math.min(870 - b.box.width, b.box.x));
-          b.box.y = Math.max(70, Math.min(1220 - b.box.height, b.box.y));
+          a.box.x = Math.max(40, Math.min(830 - a.box.width, a.box.x));
+          a.box.y = Math.max(70, Math.min(1060 - a.box.height, a.box.y));
+          b.box.x = Math.max(40, Math.min(830 - b.box.width, b.box.x));
+          b.box.y = Math.max(70, Math.min(1060 - b.box.height, b.box.y));
         }
       }
     }
@@ -400,9 +412,10 @@ export function normalizeGeneratedVisualPlan(value: unknown): unknown {
       let rows: string[][] | undefined;
       if (Array.isArray(object.rows)) {
         rows = object.rows.map((row) =>
-          row && typeof row === "object" && !Array.isArray(row)
+          (row && typeof row === "object" && !Array.isArray(row)
             ? Object.values(row as Record<string, unknown>).map(String)
-            : Array.isArray(row) ? row.map(String) : [String(row)],
+            : Array.isArray(row) ? row.map(String) : [String(row)]
+          ).map((cell) => cell.trim() || "-"),
         );
       } else if (object.rows && typeof object.rows === "object") {
         rows = Object.values(object.rows as Record<string, unknown>).map(
@@ -677,36 +690,67 @@ export function completeVisualPlanActions(
   plan: VisualPlan,
   content: ContentPlan,
 ): VisualPlan {
-  const world = resolveOverlaps(
-    plan.world.map((obj) => {
-      if (obj.kind === "table") {
-        return {
-          ...obj,
-          box: {
-            x: 60,
-            y: 240,
-            width: 780,
-            height: Math.min(
-              620,
-              Math.max(480, (obj.rows?.length ?? 4) * 110 + 100),
-            ),
-          },
-        };
+  const hasSceneSwitches = plan.timeline.some((a) => a.action === "remove");
+  const normalizedWorld = plan.world.map((obj) => {
+    if (obj.kind === "table") {
+      const vsParts = content.title.split(/\s+(?:vs\.?|versus|compared to)\s+/i);
+      const colA = (vsParts[0]?.trim() || "Approach A").slice(0, 22);
+      const colB = (vsParts[1]?.trim() || "Approach B").slice(0, 22);
+      let normalizedRows = obj.rows ?? [];
+      if (
+        normalizedRows.length >= 2 &&
+        normalizedRows.every((r) => r.length === 2 && r[1]?.includes(","))
+      ) {
+        normalizedRows = [
+          ["Dimension", colA, colB],
+          ...normalizedRows.map((r) => {
+            const parts = (r[1] ?? "").split(",").map((s) => s.trim());
+            return [r[0] ?? "", parts[0] ?? "", parts.slice(1).join(", ")];
+          }),
+        ];
       }
-      const area = obj.box.width * obj.box.height;
-      if (area < 18000) {
-        const width = Math.max(obj.box.width, 180);
-        const height = Math.max(obj.box.height, 120);
-        const x = Math.min(obj.box.x, 900 - width);
-        const y = Math.min(obj.box.y, 1250 - height);
-        return {
-          ...obj,
-          box: { ...obj.box, x, y, width, height },
-        };
-      }
-      return obj;
-    }),
-  );
+      const defaultRows =
+        normalizedRows.length >= 2
+          ? normalizedRows
+          : [
+              ["Dimension", colA, colB],
+              ...content.beats.slice(0, 3).map((b, i) => {
+                const words = b.purpose.replace(/^(show|compare|introduce|explain)\s+/i, "").trim();
+                return [
+                  `Aspect ${i + 1}`,
+                  words.slice(0, 24) || "Handled",
+                  i === 0 ? "Stateless" : i === 1 ? "Shared / Cached" : "Tradeoff",
+                ];
+              }),
+            ];
+      return {
+        ...obj,
+        rows: defaultRows,
+        box: {
+          x: 70,
+          y: 220,
+          width: 750,
+          height: Math.min(
+            520,
+            Math.max(340, defaultRows.length * 95 + 75),
+          ),
+        },
+      };
+    }
+    const area = obj.box.width * obj.box.height;
+    if (area < 18000) {
+      const width = Math.max(obj.box.width, 180);
+      const height = Math.max(obj.box.height, 120);
+      const x = Math.min(obj.box.x, 900 - width);
+      const y = Math.min(obj.box.y, 1250 - height);
+      return {
+        ...obj,
+        box: { ...obj.box, x, y, width, height },
+      };
+    }
+    return obj;
+  });
+  const world = hasSceneSwitches ? normalizedWorld : resolveOverlaps(normalizedWorld);
   const firstObject = world[0]?.id;
   if (!firstObject) return plan;
   const byBeat = new Map<string, typeof plan.timeline>();
@@ -787,7 +831,7 @@ export function completeVisualPlanActions(
       }
       for (const inId of newIds) {
         const inBox = boxMap.get(inId);
-        if (inBox && overlapRatio(activeBox, inBox) > 0.12) {
+        if (inBox && overlapRatio(activeBox, inBox) > 0.02) {
           colliding.add(activeId);
           break;
         }
@@ -833,14 +877,46 @@ export function completeVisualPlanActions(
         visible.add(id);
       }
     }
+    if (action.action === "reflow" && action.layout?.length) {
+      const movedIds = new Set(action.layout.map((p) => p.objectId));
+      const reflowColliding: string[] = [];
+      for (const activeId of visible) {
+        if (movedIds.has(activeId)) continue;
+        const activeBox = boxMap.get(activeId);
+        if (!activeBox) continue;
+        if (
+          action.layout.some(
+            (placement) => overlapRatio(activeBox, placement.box) > 0.02,
+          )
+        ) {
+          reflowColliding.push(activeId);
+        }
+      }
+      if (reflowColliding.length > 0) {
+        expanded.push({
+          id: `auto-clear-reflow-${action.id}`.slice(0, 51),
+          beatId: action.beatId,
+          action: "remove",
+          objectIds: reflowColliding,
+          anchor: action.anchor,
+          motion: "soft-exit",
+        });
+        reflowColliding.forEach((id) => visible.delete(id));
+      }
+    }
+    if (action.action === "remove") {
+      const currentlyVisible = action.objectIds.filter((id) => visible.has(id));
+      if (currentlyVisible.length === 0) continue;
+      expanded.push({ ...action, objectIds: currentlyVisible });
+      currentlyVisible.forEach((id) => visible.delete(id));
+      continue;
+    }
     expanded.push(action);
     for (const placement of action.layout ?? []) {
       boxMap.set(placement.objectId, placement.box);
     }
     if (introducing.has(action.action))
       action.objectIds.forEach((id) => visible.add(id));
-    if (action.action === "remove")
-      action.objectIds.forEach((id) => visible.delete(id));
   }
   const beatOrder = new Map(
     content.beats.map((beat, index) => [beat.id, index] as const),
@@ -1290,6 +1366,93 @@ export function visualContentBrief(content: ContentPlan) {
   };
 }
 
+const sceneArchetypes = [
+  "flow-transfer",
+  "token-anatomy",
+  "bottleneck-queue",
+  "key-verify",
+  "split-compare",
+  "payoff-table",
+] as const satisfies readonly SceneArchetype[];
+
+const storyboardActions = [
+  "reveal",
+  "transfer",
+  "mutate",
+  "fail",
+  "succeed",
+  "expire",
+  "lock",
+  "unlock",
+  "queue-advance",
+  "highlight-code",
+  "focus",
+] as const;
+
+const clauseStoryboardSchema = z.object({
+  clauses: z
+    .array(
+      z.object({
+        clauseId: z.string().min(1),
+        mode: z
+          .string()
+          .transform((v) =>
+            v.trim().toLowerCase().startsWith("sw") ? ("switch" as const) : ("continue" as const),
+          ),
+        archetype: z
+          .string()
+          .transform((v): SceneArchetype => {
+            const norm = v.trim().toLowerCase();
+            return sceneArchetypes.includes(norm as SceneArchetype)
+              ? (norm as SceneArchetype)
+              : "flow-transfer";
+          }),
+        action: z
+          .string()
+          .transform((v) => {
+            const norm = v.trim().toLowerCase();
+            return storyboardActions.includes(norm as (typeof storyboardActions)[number])
+              ? (norm as (typeof storyboardActions)[number])
+              : "focus";
+          }),
+        nodes: z
+          .array(
+            z.object({
+              id: z.string().min(1),
+              kind: z
+                .string()
+                .default("service")
+                .transform((v): PrimitiveKind => {
+                  const norm = v.trim().toLowerCase();
+                  return primitiveKinds.includes(norm as PrimitiveKind)
+                    ? (norm as PrimitiveKind)
+                    : "service";
+                }),
+              label: z.string().min(1),
+              detail: z.string().optional(),
+              semantic: z
+                .string()
+                .default("active")
+                .transform((v): SemanticColor => {
+                  const norm = v.trim().toLowerCase();
+                  return semanticColors.includes(norm as SemanticColor)
+                    ? (norm as SemanticColor)
+                    : "active";
+                }),
+              rows: z.array(z.array(z.string())).optional(),
+            }),
+          )
+          .max(6)
+          .default([]),
+        fromId: z.string().optional(),
+        toId: z.string().optional(),
+        targetId: z.string().optional(),
+        detailUpdate: z.string().optional(),
+      }),
+    )
+    .min(1),
+});
+
 export function createVisualPlan(groq: StructuredGenerator) {
   return (
     task: Task,
@@ -1297,22 +1460,46 @@ export function createVisualPlan(groq: StructuredGenerator) {
     promotedPrimitives: PrimitiveSpec[] = [],
   ) =>
     twice(async (_attempt, error) => {
+      void promotedPrimitives;
+      const clauses = content.beats.flatMap((beat) => splitBeatIntoClauses(beat));
       const creativeGuidance = process.env.LOCAL_CREATIVE_DIRECTION?.trim()
         ? `Creative Director guidance: ${process.env.LOCAL_CREATIVE_DIRECTION}.`
         : "";
-      const result = await groq.generate(
-        `Act as a senior motion designer and technical storyboard artist. Design a visually elegant, easy-to-follow animation for this vertical technical reel. Topic: ${JSON.stringify(task.idea)}. Spoken content brief: ${JSON.stringify(visualContentBrief(content))}. ${creativeGuidance} Trusted reusable composite primitives: ${JSON.stringify(promotedPrimitives)}.
-Output JSON {version:2,world:[{id,kind,label,semantic,box:{x,y,width,height},detail?,rows?,assetId?,primitiveId?}],timeline:[{id,beatId,action,objectIds,anchor,value?,motion,layout?:[{objectId,box}]}],camera:[{id,beatId,action,objectIds,anchor,zoom}],assetIntents:[{id,query,purpose,requiredFeatures,sourcePreference:"official-first"}],proposedPrimitives:[{id,label,shapes:[{kind,x,y,width?,height?,text?,semantic}]}]}.
-This is a single continuous animated composition, never a sequence of unrelated slides. First understand the narration's cause-and-effect, then stage only the objects needed to show it. Give objects a clear spatial home and preserve their identity, scale, orientation and relationships across beats. Use the same object to show changing state: insert a row, move a token, open a lock, fill a queue, split a branch, reveal a result. Do not redraw or replace an object just to signal a new beat.
-Choreograph rich, continuous, animation-oriented visual motion across each beat: introduce or focus subjects with lively spring pop, stream data packets across connector paths, perform meaningful internal state mutations (row-insert, queue-advance, lock/unlock, mutate), and highlight active pathways. Never leave the screen static or frozen during a beat; keep motion paced and motivated by the spoken words. Transfers must visibly travel from source to destination; use a curved path when it clarifies routing. Reflows must animate every affected object's move to its stated destination. Use staggered entrances for related objects. Use camera motion sparingly and return to a stable composition after a close look.
-Compose for a phone screen: canvas is 900x1250. Keep all objects safely within x: 60 to 840 and y: 80 to 1180 to avoid camera edge clipping. Aim for 40% to 65% vertical frame occupancy; never leave the canvas as an empty 85% void. Stage primary nodes with bold, legible sizes: primary cards should be width 260 to 380, height 160 to 260. For comparison topics, stage two tracks side by side (Track A on left x: 60 to 400, Track B on right x: 480 to 840) and include a comparison payoff table (width: 760 to 800, height: 500 to 600, x: 60, y: 240 to 300) in the concluding beat contrasting key dimensions (such as State, Revocation, Scalability, Storage) with 3 to 4 structured rows. Build visual contrast with size, position, line weight and the restrained semantic palette. Use organic hand-drawn strokes and purposeful connector paths; avoid the look of a dashboard made from boxes. A container is appropriate only when it represents a real object such as a table, code editor, browser, or device. Keep captions unobstructed and leave safe space near the screen edges.
-Use 2–7 simultaneously visible objects, stable lowercase kebab-case IDs, and no accidental overlaps. Every beat should contain 2 to 4 progressive timeline actions so the video remains visually dynamic throughout. Actions must follow narration beat order. The first action must anchor within the first six spoken words. Anchors must be exact phrases from the beat. Use reflow with destination boxes when an existing object moves; nothing may teleport. Every box must be at least 80×60. Reuse exact normalized IDs in every reference.
-Use trusted kinds ${primitiveKinds.join(", ")}, actions ${operations.join(", ")}, motion presets ${motionPresets.join(", ")}, and semantic colors ${semanticColors.join(", ")}. Prefer meaningful internal actions: row-insert, queue-advance, lock/unlock, highlight-code, fail/succeed, expire and branch. Transfers need source and destination. Camera zoom must remain 1–1.15.
-Canvas is 900×1250. Use polished technical illustration with subtle organic black strokes, white space and restrained semantic fills. Use an image only for a real interface or product and provide a matching official-first asset intent. Use composite only when no trusted kind works. Never request humans, avatars, decorative backgrounds, logos, watermarks, arbitrary colors or executable code. ${error ? `Repair these validation errors: ${error}` : ""}`,
-        visualPlanSchema,
+      const storyboard: SemanticStoryboard = await groq.generate(
+        `Act as a senior motion director storyboarding a vertical technical explainer reel. Topic: ${JSON.stringify(task.idea)}. Title: ${JSON.stringify(content.title)}. ${creativeGuidance}
+Below are the ordered spoken narrative clauses. For EACH clause, decide the best visual storytelling move — do NOT just keep the same 4 boxes on screen the whole video!
+Clauses: ${JSON.stringify(clauses.map((c) => ({ clauseId: c.id, beatId: c.beatId, spoken: c.text })))}
+
+Return JSON:
+{
+  "clauses": [
+    {
+      "clauseId": "exact clauseId from input",
+      "mode": "continue" | "switch",
+      "archetype": "flow-transfer" | "token-anatomy" | "bottleneck-queue" | "key-verify" | "split-compare" | "payoff-table",
+      "action": "reveal" | "transfer" | "mutate" | "fail" | "succeed" | "expire" | "lock" | "unlock" | "queue-advance" | "highlight-code" | "focus",
+      "nodes": [{ "id": "kebab-case-id", "kind": "${primitiveKinds.join(" | ")}", "label": "Short Label", "detail": "optional 2-5 word detail or code lines", "semantic": "${semanticColors.join(" | ")}", "rows": [["Col1","Col2","Col3"]] }],
+      "fromId": "optional source node id for transfer",
+      "toId": "optional target node id for transfer",
+      "targetId": "optional node id for action",
+      "detailUpdate": "optional updated detail text on mutate"
+    }
+  ]
+}
+
+Storytelling rules:
+1. Use "continue" by default to evolve the current causal flow smoothly. Reuse the exact same node "id" (e.g. "user-client") across clauses whenever the same entity stays relevant so it persists without jumping.
+2. Use "switch" sparingly (at most 2 to 3 times in the entire video) ONLY when shifting to a distinct visual metaphor or final payoff (and include any shared anchor node "id" in "nodes" if it should stay on screen):
+   - Explaining JWT structure / claims / payload -> switch to "token-anatomy" with a "code-card" or "token" showing Header, Payload, Signature!
+   - Explaining overload / bottleneck / scaling limit -> switch to "bottleneck-queue" with a "queue" + "database" + action "fail" or "queue-advance"!
+   - Explaining signature verification / shared secret -> switch to "key-verify" with a "lock" + "server-cluster" + action "lock" / "succeed"!
+   - Concluding tradeoff / comparison -> switch to "payoff-table" with kind "table" and 3-column rows comparing the approaches!
+3. Keep node labels crisp (1-3 words) and use distinct kinds (token, queue, lock, code-card, database, server-cluster, client, table) so every scene visually embodies the spoken words. ${error ? `Fix: ${error}` : ""}`,
+        clauseStoryboardSchema,
       );
+      const compiledPlan = compileStoryboardToVisualPlan(storyboard, content);
       return validateVisualPlan(
-        completeVisualPlanActions(result, content),
+        completeVisualPlanActions(compiledPlan, content),
         content,
       );
     });
@@ -1387,6 +1574,7 @@ export function assertRepairScope(
     rejected.timeline,
     repaired.timeline,
     (action) =>
+      action.id.startsWith("auto-") ||
       beatIds.has(action.beatId) ||
       action.objectIds.some((id) => objectIds.has(id)),
     "timeline action",

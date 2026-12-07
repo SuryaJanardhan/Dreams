@@ -64,21 +64,14 @@ export class MultiTierAIRouter {
         name: "Cloudflare Workers AI",
         model: this.config.cloudflare?.model || "",
         configured: Boolean(this.config.cloudflare?.apiToken && this.config.cloudflare?.accountId),
-        notes: "Primary provider with 10,000 daily Neurons free limit; cascades on exhaustion.",
+        notes: "Primary AI worker; cascades to Groq default on exhaustion.",
       },
       {
-        tier: "Fallback Tier 1",
-        name: "Google Gemini AI",
-        model: this.config.gemini?.model || "",
-        configured: Boolean(this.config.gemini?.apiKey),
-        notes: "JSON schema structured inference fallback.",
-      },
-      {
-        tier: "Fallback Tier 2",
+        tier: "Default Fallback",
         name: "Groq Cloud",
         model: this.config.groq?.model || "",
         configured: Boolean(this.config.groq?.apiKeys.length),
-        notes: `${this.config.groq?.apiKeys.length || 0} API key(s) configured for LPU fallback.`,
+        notes: `${this.config.groq?.apiKeys.length || 0} API key(s) configured for Groq default fallback.`,
       },
     ];
   }
@@ -228,12 +221,6 @@ export class MultiTierAIRouter {
         model: this.config.cloudflare?.model || "cloudflare",
         costPer1kTokens: 0.0001,
         run: () => this.callCloudflare(prompt),
-      },
-      {
-        provider: "Google Gemini",
-        model: this.config.gemini?.model || "gemini",
-        costPer1kTokens: 0.00035,
-        run: () => this.callGemini(prompt),
       },
       {
         provider: "Groq Cloud",

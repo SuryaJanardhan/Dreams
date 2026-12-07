@@ -32,10 +32,15 @@ const css = `
 #progress-container{position:absolute;left:0;top:0;width:1080px;height:8px;background:rgba(0,0,0,0.08);z-index:99}#progress-bar{height:100%;width:0%;background:#fed034}
 #header-badge{position:absolute;left:36px;top:32px;display:flex;align-items:center;gap:12px;z-index:98}.badge-pill{background:#151515;color:#fed034;font-size:17px;font-weight:800;letter-spacing:1.5px;padding:6px 14px;border-radius:6px;text-transform:uppercase}.badge-sub{color:#666;font-size:16px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase}
 #yellow{position:absolute;left:0;top:80px;width:250px;height:18px;background:#e7c536;display:none}#black{position:absolute;left:250px;top:80px;width:76px;height:18px;background:#151515;display:none}
-#scene{position:absolute;left:22px;top:96px;width:900px;height:1250px;overflow:hidden;transform:scale(1.15);transform-origin:top left}#camera{position:absolute;inset:0;width:900px;height:1250px;transform-origin:0 0}#connectors{position:absolute;inset:0;width:900px;height:1250px;overflow:visible}#objects{position:absolute;inset:0}
-.connector-base{fill:none;stroke:rgba(21,21,21,0.16);stroke-width:6;stroke-linecap:round;stroke-linejoin:round}.connector{fill:none;stroke:#2878d0;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px rgba(40,120,208,0.28))}.connector.transfer{stroke:#2878d0;stroke-width:5}.connector.branch{stroke:#3f8f62}.packet-halo{fill:rgba(40,120,208,0.28)}.packet{fill:#2878d0;stroke:#ffffff;stroke-width:3;filter:drop-shadow(0 0 10px rgba(40,120,208,0.85))}
+#scene{position:absolute;left:45px;top:100px;width:900px;height:1250px;overflow:hidden;transform:scale(1.10);transform-origin:top left}#camera{position:absolute;inset:0;width:900px;height:1250px;transform-origin:0 0}#spotlight{position:absolute;width:620px;height:620px;border-radius:50%;background:radial-gradient(circle,rgba(254,208,52,0.18) 0%,rgba(40,120,208,0.08) 42%,transparent 72%);pointer-events:none;transform:translate(-50%,-50%);opacity:0;z-index:0}#connectors{position:absolute;inset:0;width:900px;height:1250px;overflow:visible;z-index:1}#objects{position:absolute;inset:0;z-index:2}
+.connector-base{fill:none;stroke:rgba(21,21,21,0.16);stroke-width:6;stroke-linecap:round;stroke-linejoin:round}.connector{fill:none;stroke:#2878d0;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px rgba(40,120,208,0.28))}.connector.transfer{stroke:#2878d0;stroke-width:5}.connector.branch{stroke:#3f8f62}.connector-flash{fill:none;stroke:#fed034;stroke-width:7;stroke-linecap:round;filter:drop-shadow(0 0 8px rgba(254,208,52,0.9))}.packet-halo{fill:rgba(40,120,208,0.28)}.packet{fill:#2878d0;stroke:#ffffff;stroke-width:3;filter:drop-shadow(0 0 10px rgba(40,120,208,0.85))}
 .object{position:absolute;opacity:0;transform-origin:center;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#151515;overflow:hidden;container-type:size;box-sizing:border-box}
 .card-node{background:#ffffff;border:3.5px solid #151515;border-radius:18px;box-shadow:6px 7px 0 color-mix(in srgb,var(--accent) 30%,rgba(20,20,24,0.12));padding:8px 10px}
+.kind-token.card-node{border-radius:999px;border-left:14px solid var(--accent);background:linear-gradient(135deg,#ffffff 0%,color-mix(in srgb,var(--accent) 10%,#ffffff) 100%);padding:10px 24px}
+.kind-database.card-node{border-radius:22px 22px 34px 34px;border-bottom-width:7px;background:linear-gradient(180deg,#ffffff 0%,#f1f5f9 100%)}
+.kind-queue.card-node{border-radius:10px;border-top:10px solid var(--accent);background:#fffdf5}
+.kind-lock.card-node{border-radius:26px;background:color-mix(in srgb,var(--accent) 7%,#ffffff)}
+.kind-server-cluster.card-node{box-shadow:6px 7px 0 #ffffff,9px 10px 0 #151515,14px 15px 0 color-mix(in srgb,var(--accent) 28%,rgba(20,20,24,0.14))}
 .card-indicator{position:absolute;top:8px;right:8px;width:12px;height:12px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent),0 0 16px var(--accent)}
 .card-node.focused{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent),0 0 34px color-mix(in srgb,var(--accent) 65%,transparent),10px 14px 0 color-mix(in srgb,var(--accent) 50%,#151515);z-index:20}
 .card-node.failing{border-color:#cf4e46;box-shadow:0 0 0 4px rgba(207,78,70,0.55),0 0 32px rgba(207,78,70,0.6),8px 10px 0 #cf4e46}
@@ -46,12 +51,12 @@ const css = `
 .card-node .object-detail{font-size:clamp(12px,5.5cqw,19px);line-height:1.15;font-weight:500;margin-top:2px;max-width:100%;max-height:18%;overflow:hidden;color:#444}
 .illustration{width:100%;height:calc(100% - 48px);overflow:visible}.ink{stroke:#151515;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}.no-fill{fill:none}.paper-fill{fill:#fff}.semantic-fill{fill:color-mix(in srgb,var(--accent) 16%,white)}.warning-fill{fill:#e7c536}.accent-fill{fill:var(--accent);stroke:#151515;stroke-width:2}.accent-line{fill:none;stroke:var(--accent);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}.organic-outline{stroke:#151515;stroke-width:3.2;stroke-linejoin:round}
 .object-label{font-size:clamp(22px,11cqw,42px);line-height:1.08;font-weight:700;white-space:normal;overflow-wrap:anywhere;max-width:100%;max-height:42%;overflow:hidden}.object-detail{font-size:clamp(16px,8cqw,28px);line-height:1.12;font-weight:500;margin-top:6px;max-width:100%;overflow:hidden}.free-label{font-size:clamp(22px,12cqw,48px);line-height:1.15;text-align:left;width:100%;overflow-wrap:anywhere;overflow:hidden}
-.designed-card{width:100%;height:100%;background:#fff;border:3.5px solid #151515;border-radius:18px;overflow:hidden;text-align:left;box-shadow:7px 8px 0 color-mix(in srgb,var(--accent) 28%,white)}
-.card-heading{background:#151515;color:#fed034;padding:12px 18px;font-size:clamp(18px,8.5cqw,30px);font-weight:800;letter-spacing:0.5px;overflow:hidden}
-.table-row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-top:2.5px solid #151515;font-size:clamp(15px,6.5cqw,24px);overflow:hidden;background:#fff}
+.designed-card{width:100%;height:100%;background:#fff;border:3.5px solid #151515;border-radius:18px;overflow:hidden;text-align:left;box-shadow:7px 8px 0 color-mix(in srgb,var(--accent) 28%,white);display:flex;flex-direction:column}
+.card-heading{background:#151515;color:#fed034;padding:12px 18px;font-size:clamp(18px,8.5cqw,30px);font-weight:800;letter-spacing:0.5px;overflow:hidden;flex-shrink:0}
+.table-row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;flex:1;align-items:stretch;border-top:2.5px solid #151515;font-size:clamp(15px,6.5cqw,24px);overflow:hidden;background:#fff}
 .table-row:nth-child(even){background:#f9fafb}
 .table-row[data-row="0"]{background:#f1f5f9;font-weight:700;color:#0f172a}
-.table-row span{padding:12px 16px;line-height:1.24;border-right:2px solid #e2e8f0;overflow:hidden;overflow-wrap:anywhere}
+.table-row span{padding:12px 16px;line-height:1.24;border-right:2px solid #e2e8f0;overflow:hidden;overflow-wrap:break-word;display:flex;align-items:center}
 .table-row span:last-child{border:0}
 .code-card{font-family:monospace}.code-lines{padding:12px;overflow:hidden}.code-line{font-size:clamp(11px,5cqw,21px);line-height:1.35;padding:2px 6px;border-radius:5px;overflow:hidden;text-overflow:ellipsis}.code-line>span{display:inline-block;width:30px;color:#777;margin-right:8px}.code-line.highlighted{background:color-mix(in srgb,var(--accent) 22%,white)}
 .image-frame{width:100%;height:calc(100% - 45px);border:4px solid #151515;border-radius:18px;overflow:hidden;background:#fff}.image-frame img{width:100%;height:calc(100% - 30px);object-fit:contain}.browser-dots{height:30px;padding:3px 10px;text-align:left;background:#f1f1ed;border-bottom:3px solid #151515;font-size:15px}
@@ -148,7 +153,7 @@ async function setupPage(
   const badgeSub = escapeHtml((content.type || "deep dive").toUpperCase());
   const hookHeadline = escapeHtml(content.title || "System Breakdown");
   await page.setContent(
-    `<style>${css.replace("__FONT__", font.toString("base64"))}</style><div id="progress-container"><div id="progress-bar"></div></div><div id="header-badge"><span class="badge-pill">SYSTEM ARCHITECTURE</span><span class="badge-sub">${badgeSub}</span></div><div id="yellow"></div><div id="black"></div><div id="scene"><div id="camera"><svg id="connectors"></svg><div id="objects">${objects}</div></div></div><div id="hook-banner"><span class="hook-badge">${badgeSub}</span><div class="hook-headline">${hookHeadline}</div></div><div id="captions"></div>`,
+    `<style>${css.replace("__FONT__", font.toString("base64"))}</style><div id="progress-container"><div id="progress-bar"></div></div><div id="header-badge"><span class="badge-pill">SYSTEM ARCHITECTURE</span><span class="badge-sub">${badgeSub}</span></div><div id="yellow"></div><div id="black"></div><div id="scene"><div id="camera"><div id="spotlight"></div><svg id="connectors"></svg><div id="objects">${objects}</div></div></div><div id="hook-banner"><span class="hook-badge">${badgeSub}</span><div class="hook-headline">${hookHeadline}</div></div><div id="captions"></div>`,
   );
   await page.evaluate((activeTheme) => {
     document.body.dataset.theme = activeTheme;
@@ -209,6 +214,30 @@ async function setFrame(
       const anyFocused = state.objects.some(
         (object) => object.visible && object.focus > 0.35,
       );
+      const spotlight = document.getElementById("spotlight");
+      const spotTarget =
+        state.objects.find((o) => o.visible && o.focus > 0.35) ??
+        state.objects.find((o) => o.visible && o.opacity > 0.4);
+      if (spotlight) {
+        if (spotTarget) {
+          spotlight.style.left = `${spotTarget.box.x + spotTarget.box.width / 2}px`;
+          spotlight.style.top = `${spotTarget.box.y + spotTarget.box.height / 2}px`;
+          spotlight.style.opacity = spotTarget.focus > 0.35 ? "1" : "0.55";
+        } else {
+          spotlight.style.opacity = "0";
+        }
+      }
+
+      const arrivalBoosts = new Map<string, number>();
+      for (const connector of state.connectors) {
+        if (connector.action === "transfer") {
+          const p = (time * 1.45) % 1;
+          if (p > 0.84) {
+            const impact = Math.sin(((p - 0.84) / 0.16) * Math.PI);
+            arrivalBoosts.set(connector.to, Math.max(arrivalBoosts.get(connector.to) ?? 0, impact * 0.045));
+          }
+        }
+      }
 
       for (const [objIndex, object] of state.objects.entries()) {
         const node = nodes.get(object.id);
@@ -265,8 +294,9 @@ async function setFrame(
           object.opacity > 0 && object.opacity < 1
             ? Math.sin(object.opacity * Math.PI) * 0.07
             : 0;
+        const arrivalRecoil = arrivalBoosts.get(object.id) ?? 0;
         const scale =
-          (object.scale + settle + springPop + successPop + expirePulse) *
+          (object.scale + settle + springPop + successPop + expirePulse + arrivalRecoil) *
           focusPulse *
           unfocusedScale;
 
@@ -281,15 +311,40 @@ async function setFrame(
         });
         node.dataset.focus = String(object.focus);
         node.dataset.semantic = object.semantic;
+        node.dataset.exiting = object.actionState === "exiting" ? "true" : "false";
         node.style.setProperty("--accent", object.accent);
         node.classList.toggle("focused", isFocused);
         node.classList.toggle("failing", object.actionState === "failing");
         node.classList.toggle("succeeding", object.actionState === "succeeding");
         node.classList.toggle("expiring", object.actionState === "expiring");
 
+        for (const inkPath of node.querySelectorAll<SVGGeometryElement>(".illustration .ink, .illustration .accent-line")) {
+          if (typeof inkPath.getTotalLength === "function") {
+            const len = inkPath.getTotalLength();
+            if (len > 0 && object.actionState === "entering") {
+              const p = Math.min(1, (object.actionProgress ?? 1) * 1.25);
+              inkPath.style.strokeDasharray = String(len);
+              inkPath.style.strokeDashoffset = String(len * (1 - p));
+            } else {
+              inkPath.style.strokeDasharray = "";
+              inkPath.style.strokeDashoffset = "";
+            }
+          }
+        }
+
         const detail = node.querySelector<HTMLElement>(".object-detail");
         if (detail && object.detail !== undefined)
           detail.textContent = object.detail;
+
+        const tableRows = [...node.querySelectorAll<HTMLElement>(".table-row")];
+        if (tableRows.length > 0) {
+          tableRows.forEach((row, rIdx) => {
+            const delay = rIdx * 0.14;
+            const t = Math.max(0, Math.min(1, (object.opacity - delay) / Math.max(0.25, 1 - delay)));
+            row.style.opacity = String(t);
+            row.style.transform = `translateY(${(1 - t) * 10}px)`;
+          });
+        }
 
         // Continuous living micro-animations across visible SVGs
         const indicator = node.querySelector<HTMLElement>(".card-indicator");
@@ -421,7 +476,18 @@ async function setFrame(
       for (const connector of state.connectors) {
         const from = byId.get(connector.from);
         const to = byId.get(connector.to);
-        if (!from || !to || !svg) continue;
+        if (
+          !from ||
+          !to ||
+          !svg ||
+          !from.visible ||
+          !to.visible ||
+          from.opacity <= 0.12 ||
+          to.opacity <= 0.12
+        ) {
+          continue;
+        }
+        const linkOpacity = Math.min(from.opacity, to.opacity);
         const x1 = from.box.x + from.box.width / 2;
         const y1 = from.box.y + from.box.height / 2;
         const x2 = to.box.x + to.box.width / 2;
@@ -442,6 +508,7 @@ async function setFrame(
         );
         basePath.setAttribute("class", "connector-base");
         basePath.setAttribute("d", d);
+        basePath.setAttribute("opacity", String(linkOpacity));
         svg.append(basePath);
 
         const path = document.createElementNS(
@@ -450,6 +517,7 @@ async function setFrame(
         );
         path.setAttribute("class", `connector ${connector.action}`);
         path.setAttribute("d", d);
+        path.setAttribute("opacity", String(linkOpacity));
         path.setAttribute("pathLength", "1");
         if (connector.progress < 1) {
           path.setAttribute("stroke-dasharray", "1");
@@ -460,6 +528,20 @@ async function setFrame(
           path.setAttribute("marker-end", "url(#arrow-head)");
         }
         svg.append(path);
+
+        if (connector.action === "transfer" && connector.progress >= 1) {
+          const flash = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "path",
+          );
+          flash.setAttribute("class", "connector-flash");
+          flash.setAttribute("d", d);
+          flash.setAttribute("pathLength", "1");
+          flash.setAttribute("stroke-dasharray", "0.14 0.86");
+          flash.setAttribute("stroke-dashoffset", String(-((time * 1.45) % 1)));
+          flash.setAttribute("opacity", String(linkOpacity * 0.85));
+          svg.append(flash);
+        }
 
         if (
           connector.packetProgress !== undefined ||
@@ -494,6 +576,7 @@ async function setFrame(
             halo.setAttribute("r", connector.action === "transfer" ? "20" : "14");
             halo.setAttribute("cx", String(packetX));
             halo.setAttribute("cy", String(packetY));
+            halo.setAttribute("opacity", String(linkOpacity));
             svg.append(halo);
 
             const packet = document.createElementNS(
@@ -504,6 +587,7 @@ async function setFrame(
             packet.setAttribute("r", connector.action === "transfer" ? "10.5" : "7.5");
             packet.setAttribute("cx", String(packetX));
             packet.setAttribute("cy", String(packetY));
+            packet.setAttribute("opacity", String(linkOpacity));
             svg.append(packet);
           }
         }
@@ -533,7 +617,10 @@ async function inspectFrame(page: Page, expected: FrameState) {
     const visible = all.filter(
       (element) => Number(getComputedStyle(element).opacity) > 0.05,
     );
-    if (visible.length > 7)
+    const activeVisible = visible.filter(
+      (element) => element.dataset.exiting !== "true",
+    );
+    if (activeVisible.length > 7)
       errors.push("More than seven meaningful objects visible");
     for (const element of visible) {
       const box = element.getBoundingClientRect();
@@ -611,6 +698,20 @@ function resolveTheme(plan: ContentPlan, requested?: VisualThemePreset): VisualT
   if (plan.type === "scenario") return "terminal-dark";
   return "whiteboard-editorial";
 }
+export function launchBrowser() {
+  const configuredBrowser = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+  const systemBrowser = existsSync("/usr/bin/google-chrome")
+    ? "/usr/bin/google-chrome"
+    : undefined;
+  const executablePath = configuredBrowser || systemBrowser;
+  return chromium.launch({
+    headless: true,
+    args: ["--disable-dev-shm-usage", "--disable-background-networking"],
+    env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: "/dev/null" },
+    ...(executablePath ? { executablePath } : {}),
+  });
+}
+
 export async function renderVideo(
   _plan: ContentPlan,
   visualPlan: VisualPlan,
@@ -623,16 +724,7 @@ export async function renderVideo(
   const activeTheme = resolveTheme(_plan, options.theme);
   const compiled = compileTimeline(visualPlan, track);
   const phrases = captionPhrases(track.words);
-  const configuredBrowser = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
-  const systemBrowser = existsSync("/usr/bin/google-chrome")
-    ? "/usr/bin/google-chrome"
-    : undefined;
-  const executablePath = configuredBrowser || systemBrowser;
-  const browser = await chromium.launch({
-    headless: true,
-    args: ["--disable-dev-shm-usage"],
-    ...(executablePath ? { executablePath } : {}),
-  });
+  const browser = await launchBrowser();
   const context = await browser.newContext({
     viewport: { width: 1080, height: 1920 },
   });
@@ -787,15 +879,41 @@ export async function renderVideo(
       }
       if (cueEvents.length >= 8) break;
     }
+    return await mixAudioAndVerify(
+      silent,
+      output,
+      narration,
+      config,
+      cueEvents,
+      sampleTimes.length,
+      changed,
+      signal,
+    );
+  } finally {
+    signal.removeEventListener("abort", abort);
+    await browser.close().catch(() => {});
+  }
+}
+
+export async function mixAudioAndVerify(
+  silent: string,
+  output: string,
+  narration: Narration,
+  config: Pick<Config, "root">,
+  cueEvents: Array<{ at: number; action: string }>,
+  sampleCount: number,
+  changingScenes: number,
+  signal: AbortSignal,
+): Promise<RenderedVideo> {
     const cueInputs = cueEvents.flatMap(({ at, action }) => {
       const delay = Math.round(at * 1000);
-      let synth = `aevalsrc=0.024*sin(2*PI*580*t)*exp(-24*t)+0.014*sin(2*PI*870*t)*exp(-30*t):s=48000:d=0.09`;
+      let synth = `aevalsrc=0.020*(sin(2*PI*420*t)*exp(-48*t)+0.5*sin(2*PI*1250*t)*exp(-65*t)):s=48000:d=0.07,lowpass=f=2200`;
       if (action === "fail" || action === "expire") {
-        synth = `aevalsrc=0.036*sin(2*PI*160*t)*exp(-14*t)+0.02*sin(2*PI*110*t)*exp(-10*t):s=48000:d=0.16`;
+        synth = `aevalsrc=0.032*sin(2*PI*115*t)*exp(-16*t)+0.016*sin(2*PI*82*t)*exp(-12*t):s=48000:d=0.15,lowpass=f=600`;
       } else if (action === "succeed" || action === "unlock") {
-        synth = `aevalsrc=0.028*sin(2*PI*660*t)*exp(-18*t)+0.02*sin(2*PI*990*t)*exp(-16*t):s=48000:d=0.12`;
+        synth = `aevalsrc=0.022*(sin(2*PI*523*t)+0.6*sin(2*PI*784*t))*exp(-14*t):s=48000:d=0.16,lowpass=f=2400`;
       } else if (action === "transfer" || action === "reflow" || action === "branch") {
-        synth = `aevalsrc=0.022*sin(2*PI*(340+280*t)*t)*exp(-16*t):s=48000:d=0.13`;
+        synth = `aevalsrc=0.018*sin(2*PI*(180+220*t)*t)*exp(-14*t):s=48000:d=0.14,lowpass=f=1200`;
       }
       return [
         "-f",
@@ -824,7 +942,7 @@ export async function renderVideo(
         resolve(config.root, "assets/Bgm.m4a"),
         ...cueInputs,
         "-filter_complex",
-        `${cueMix}[2:a]volume=0.06,afade=t=in:st=0:d=0.35,afade=t=out:st=${Math.max(0, narration.duration - 0.6)}:d=0.6[music];[music][1:a]sidechaincompress=threshold=0.015:ratio=8:attack=10:release=300[ducked];[1:a][ducked][cues]amix=inputs=3:duration=first:normalize=0,alimiter=limit=0.78:level=false,loudnorm=I=-16:TP=-1.5:LRA=11,alimiter=limit=0.70:level=false[mix]`,
+        `${cueMix}[2:a]volume=0.11,afade=t=in:st=0:d=0.35,afade=t=out:st=${Math.max(0, narration.duration - 0.6)}:d=0.6[music];[music][1:a]sidechaincompress=threshold=0.03:ratio=3.5:attack=15:release=450[ducked];[1:a][ducked][cues]amix=inputs=3:duration=first:normalize=0,alimiter=limit=0.78:level=false,loudnorm=I=-16:TP=-1.5:LRA=11,alimiter=limit=0.70:level=false[mix]`,
         "-map",
         "0:v",
         "-map",
@@ -865,13 +983,82 @@ export async function renderVideo(
       width: 1080,
       height: 1920,
       fps: 60,
-      grade: Math.min(100, 85 + changed),
+      grade: Math.min(100, 85 + changingScenes),
       checks: {
-        sampledStates: sampleTimes.length,
-        changingScenes: changed,
+        sampledStates: sampleCount,
+        changingScenes,
         ...mix,
       },
     };
+}
+
+export { resolveTheme, setupPage };
+
+/**
+ * Renders 8 evenly spaced keyframes into a 1080x960 contact sheet in ~3s
+ * so the LLM visual judge can review and repair before the full 60fps render.
+ */
+export async function renderPreviewContactSheet(
+  content: ContentPlan,
+  visualPlan: VisualPlan,
+  narration: Narration,
+  captions: CaptionTrack,
+  workspace: Workspace,
+  options: {
+    config: Pick<Config, "root">;
+    signal: AbortSignal;
+    assets?: ValidatedAsset[];
+    theme?: VisualThemePreset;
+  },
+): Promise<string> {
+  const { config, signal } = options;
+  const theme = resolveTheme(content, options.theme);
+  const compiled = compileTimeline(visualPlan, captions);
+  const phrases = captionPhrases(captions.words);
+  const browser = await launchBrowser();
+  const abort = () => void browser.close().catch(() => {});
+  signal.addEventListener("abort", abort, { once: true });
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 1080, height: 1920 },
+    });
+    await setupPage(
+      page,
+      config,
+      content,
+      visualPlan,
+      options.assets ?? [],
+      theme,
+    );
+    const buffers: Buffer[] = [];
+    for (let index = 0; index < 8; index++) {
+      signal.throwIfAborted();
+      const time = ((index + 0.5) / 8) * narration.duration;
+      const state = evaluateTimelineAt(visualPlan, compiled, time);
+      await setFrame(
+        page,
+        state,
+        captionAt(phrases, time),
+        time,
+        narration.duration,
+      );
+      const raw = await page.screenshot({ type: "jpeg", quality: 85 });
+      buffers.push(await sharp(raw).resize(270, 480).jpeg().toBuffer());
+    }
+    const contactSheet = workspace.file("quality-contact-sheet.jpg");
+    await sharp({
+      create: { width: 1080, height: 960, channels: 3, background: "white" },
+    })
+      .composite(
+        buffers.map((input, index) => ({
+          input,
+          left: (index % 4) * 270,
+          top: Math.floor(index / 4) * 480,
+        })),
+      )
+      .jpeg({ quality: 88 })
+      .toFile(contactSheet);
+    return contactSheet;
   } finally {
     signal.removeEventListener("abort", abort);
     await browser.close().catch(() => {});

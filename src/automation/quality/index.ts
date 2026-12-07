@@ -27,9 +27,9 @@ const reviewSchema = z.object({
   issues: z
     .array(
       z.object({
-        beatId: z.string().max(60),
-        objectId: z.string().max(60).optional(),
-        defect: z.string().min(3).max(240),
+        beatId: z.string().transform((s) => s.slice(0, 60)),
+        objectId: z.string().transform((s) => s.slice(0, 60)).optional(),
+        defect: z.string().min(3).transform((s) => s.slice(0, 240)),
       }),
     )
     .max(8),
@@ -130,6 +130,22 @@ export function validateDeterministicQuality(
   };
 }
 
+export async function judgeContactSheet(
+  groq: StructuredGenerator,
+  content: ContentPlan,
+  plan: VisualPlan,
+  contactSheetPath: string,
+) {
+  const review = await groq.vision(
+    `Critique these eight ordered samples as a senior motion-design reviewer. Judge the sequence as one authored animated explanation, not as eight standalone posters. Narration and beats: ${JSON.stringify(content)}. VisualStory: ${JSON.stringify(plan)}. Return JSON with integer scores 0-100 for each metric: {"technicalMeaning": 0-100, "sequenceClarity": 0-100, "visualRelevance": 0-100, "cleanliness": 0-100, "consistency": 0-100, "continuity": 0-100, "illustrationQuality": 0-100, "motionCoherence": 0-100, "captionReadability": 0-100, "issues": [{"beatId": "...", "objectId": "...", "defect": "concise defect under 200 chars"}]}.
+Check whether the viewer can follow what changed and why; whether the eye has one clear focal point at a time; whether persistent objects keep their identity and spatial logic; whether entrances, transfers, internal actions and reflows feel motivated, paced and settled; and whether the composition feels balanced, polished and comfortably readable on a phone. Penalize boxy dashboard layouts, clutter, repeated static arrangements, unexplained jumps, arbitrary motion, caption collisions and weak visual hierarchy. Do not demand decoration or motion where a quiet hold communicates better. Preserve the restrained palette and technical accuracy. Be strict, but report only specific defects that a VisualStory edit can fix.`,
+    contactSheetPath,
+    "image/jpeg",
+    reviewSchema,
+  );
+  return requireVisualQuality(review);
+}
+
 export function createVisualQuality(
   groq: StructuredGenerator,
   signal: () => AbortSignal,
@@ -193,13 +209,6 @@ export function createVisualQuality(
       )
       .jpeg({ quality: 88 })
       .toFile(contactSheet);
-    const review = await groq.vision(
-      `Critique these eight ordered samples as a senior motion-design reviewer. Judge the sequence as one authored animated explanation, not as eight standalone posters. Narration and beats: ${JSON.stringify(content)}. VisualStory: ${JSON.stringify(plan)}. Return JSON {technicalMeaning,sequenceClarity,visualRelevance,cleanliness,consistency,continuity,illustrationQuality,motionCoherence,captionReadability,issues:[{beatId,objectId?,defect}]}.
-Check whether the viewer can follow what changed and why; whether the eye has one clear focal point at a time; whether persistent objects keep their identity and spatial logic; whether entrances, transfers, internal actions and reflows feel motivated, paced and settled; and whether the composition feels balanced, polished and comfortably readable on a phone. Penalize boxy dashboard layouts, clutter, repeated static arrangements, unexplained jumps, arbitrary motion, caption collisions and weak visual hierarchy. Do not demand decoration or motion where a quiet hold communicates better. Preserve the restrained palette and technical accuracy. Be strict, but report only specific defects that a VisualStory edit can fix.`,
-      contactSheet,
-      "image/jpeg",
-      reviewSchema,
-    );
-    return requireVisualQuality(review);
+    return judgeContactSheet(groq, content, plan, contactSheet);
   };
 }

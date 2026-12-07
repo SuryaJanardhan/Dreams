@@ -8,6 +8,8 @@ export interface CloudflareConfig {
   accountId: string;
   apiToken: string;
   model: string;
+  visionModel?: string | undefined;
+  accounts?: Array<{ accountId: string; apiToken: string }> | undefined;
 }
 
 const cloudflareResponseSchema = z.object({
@@ -18,7 +20,11 @@ const cloudflareResponseSchema = z.object({
         .array(
           z.object({
             message: z.object({
-              content: z.string().default(""),
+              content: z
+                .string()
+                .nullable()
+                .transform((v) => v ?? "")
+                .default(""),
             }),
             finish_reason: z.string().optional(),
           }),
@@ -38,7 +44,8 @@ const cloudflareResponseSchema = z.object({
 });
 
 export class CloudflareAI implements StructuredGenerator, ResearchGenerator {
-  private readonly baseUrl: string;
+  private readonly pool: Array<{ accountId: string; apiToken: string }>;
+  private poolIndex = 0;
 
   constructor(
     private readonly config: CloudflareConfig,
@@ -46,7 +53,22 @@ export class CloudflareAI implements StructuredGenerator, ResearchGenerator {
   ) {
     if (!config.apiToken) throw new Error("Cloudflare API token is required");
     if (!config.accountId) throw new Error("Cloudflare Account ID is required");
-    this.baseUrl = `https://api.cloudflare.com/client/v4/accounts/${config.accountId}/ai/run/${config.model}`;
+    const extra = (config.accounts ?? []).filter(
+      (a) => a.accountId && a.apiToken && (a.accountId !== config.accountId || a.apiToken !== config.apiToken),
+    );
+    this.pool = [{ accountId: config.accountId, apiToken: config.apiToken }, ...extra];
+  }
+
+  private runUrl(model: string, accountId: string) {
+    return `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`;
+  }
+
+  private rotateOnRateLimit(error: unknown) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (this.pool.length > 1 && /\b429\b/.test(msg)) {
+      this.poolIndex = (this.poolIndex + 1) % this.pool.length;
+      console.warn(`[cloudflare ai] rotating to account #${this.poolIndex + 1} after 429`);
+    }
   }
 
   private cleanJson(text: string): string {
@@ -72,15 +94,17 @@ export class CloudflareAI implements StructuredGenerator, ResearchGenerator {
     options: { maxCompletionTokens?: number } = {},
   ): Promise<T> {
     let lastError: unknown;
-    for (let attempt = 0; attempt < 3; attempt++) {
+    const totalAttempts = Math.max(3, this.pool.length + 1);
+    for (let attempt = 0; attempt < totalAttempts; attempt++) {
+      const cred = this.pool[this.poolIndex]!;
       try {
         const response = await this.http.json(
-          this.baseUrl,
+          this.runUrl(this.config.model, cred.accountId),
           cloudflareResponseSchema,
           {
             method: "POST",
             headers: {
-              Authorization: `Bearer ${this.config.apiToken}`,
+              Authorization: `Bearer ${cred.apiToken}`,
               "Content-Type": "application/json",
             },
             body: JSON.stringify({
@@ -125,8 +149,9 @@ export class CloudflareAI implements StructuredGenerator, ResearchGenerator {
         return schema.parse(parsed);
       } catch (error) {
         lastError = error;
+        this.rotateOnRateLimit(error);
         console.warn(`[cloudflare ai] attempt ${attempt + 1} failed: ${error instanceof Error ? error.message : String(error)}`);
-        if (attempt < 2) {
+        if (attempt < totalAttempts - 1) {
           await new Promise((resolveWait) =>
             setTimeout(resolveWait, 3000 * (attempt + 1)),
           );
@@ -145,15 +170,17 @@ export class CloudflareAI implements StructuredGenerator, ResearchGenerator {
   ): Promise<T> {
     const imageBase64 = (await readFile(imagePath)).toString("base64");
     let lastError: unknown;
-    for (let attempt = 0; attempt < 3; attempt++) {
+    const totalAttempts = Math.max(3, this.pool.length + 1);
+    for (let attempt = 0; attempt < totalAttempts; attempt++) {
+      const cred = this.pool[this.poolIndex]!;
       try {
         const response = await this.http.json(
-          this.baseUrl,
+          this.runUrl(this.config.visionModel || this.config.model, cred.accountId),
           cloudflareResponseSchema,
           {
             method: "POST",
             headers: {
-              Authorization: `Bearer ${this.config.apiToken}`,
+              Authorization: `Bearer ${cred.apiToken}`,
               "Content-Type": "application/json",
             },
             body: JSON.stringify({
@@ -177,7 +204,7 @@ export class CloudflareAI implements StructuredGenerator, ResearchGenerator {
                 },
               ],
               response_format: { type: "json_object" },
-              max_tokens: 2048,
+              max_tokens: 4096,
             }),
             timeout: 180000,
           },
@@ -203,8 +230,9 @@ export class CloudflareAI implements StructuredGenerator, ResearchGenerator {
         return schema.parse(parsed);
       } catch (error) {
         lastError = error;
+        this.rotateOnRateLimit(error);
         console.warn(`[cloudflare ai] attempt ${attempt + 1} failed: ${error instanceof Error ? error.message : String(error)}`);
-        if (attempt < 2) {
+        if (attempt < totalAttempts - 1) {
           await new Promise((resolveWait) =>
             setTimeout(resolveWait, 3000 * (attempt + 1)),
           );

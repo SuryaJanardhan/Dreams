@@ -4,6 +4,7 @@ import { command, assertAudio } from "../operations/media.js";
 export interface NeuralVoiceOptions {
   voice?: string;
   rate?: string;
+  pitch?: string;
   sampleRate?: number;
 }
 
@@ -13,16 +14,26 @@ export async function synthesizeNeuralAudio(
   signal: AbortSignal,
   options: NeuralVoiceOptions = {},
 ): Promise<{ duration: number; sampleRate: number }> {
-  const voice = options.voice || process.env.TTS_VOICE || "en-IN-PrabhatNeural";
-  const rate = options.rate || process.env.TTS_RATE || "+16%";
+  const voice = options.voice || process.env.TTS_VOICE || "en-US-AndrewMultilingualNeural";
+  const rate = options.rate || process.env.TTS_RATE || "+4%";
+  const pitch = options.pitch || process.env.TTS_PITCH || "+0Hz";
   const sampleRate = options.sampleRate || 24000;
   const tempRaw = outputPath.replace(/\.[^.]+$/, "-raw.mp3");
+  const pacedText = text.replace(/\.\s+/g, ".  ").trim();
 
-  await command(
-    "edge-tts",
-    ["--voice", voice, "--rate", rate, "--text", text, "--write-media", tempRaw],
-    signal,
-  );
+  try {
+    await command(
+      "edge-tts",
+      ["--voice", voice, "--rate", rate, "--pitch", pitch, "--text", pacedText, "--write-media", tempRaw],
+      signal,
+    );
+  } catch {
+    await command(
+      "edge-tts",
+      ["--voice", "en-US-AndrewNeural", "--rate", rate, "--pitch", pitch, "--text", pacedText, "--write-media", tempRaw],
+      signal,
+    );
+  }
 
   await command(
     "ffmpeg",
@@ -31,7 +42,7 @@ export async function synthesizeNeuralAudio(
       "-i",
       tempRaw,
       "-af",
-      "silenceremove=start_periods=1:start_duration=0.01:start_threshold=-52dB,loudnorm=I=-16:TP=-1.5:LRA=11",
+      "silenceremove=start_periods=1:start_duration=0.01:start_threshold=-52dB",
       "-ar",
       String(sampleRate),
       outputPath,
