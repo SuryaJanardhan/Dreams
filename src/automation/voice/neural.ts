@@ -14,9 +14,9 @@ export async function synthesizeNeuralAudio(
   signal: AbortSignal,
   options: NeuralVoiceOptions = {},
 ): Promise<{ duration: number; sampleRate: number }> {
-  const voice = options.voice || process.env.TTS_VOICE || "en-IN-PrabhatNeural";
-  const rate = options.rate || process.env.TTS_RATE || "-4%";
-  const pitch = options.pitch || process.env.TTS_PITCH || "-2Hz";
+  const voice = options.voice || process.env.TTS_VOICE || "hi-IN-MadhurNeural";
+  const rate = options.rate || process.env.TTS_RATE || "+1%";
+  const pitch = options.pitch || process.env.TTS_PITCH || "+0Hz";
   const sampleRate = options.sampleRate || 24000;
   const tempRaw = outputPath.replace(/\.[^.]+$/, "-raw.mp3");
   const pacedText = text.replace(/\.\s+/g, ".  ").trim();
@@ -30,7 +30,7 @@ export async function synthesizeNeuralAudio(
   } catch {
     await command(
       "edge-tts",
-      ["--voice", "en-IN-NeerjaExpressiveNeural", `--rate=${rate}`, `--pitch=${pitch}`, "--text", pacedText, "--write-media", tempRaw],
+      ["--voice", "en-IN-PrabhatNeural", `--rate=${rate}`, `--pitch=${pitch}`, "--text", pacedText, "--write-media", tempRaw],
       signal,
     );
   }

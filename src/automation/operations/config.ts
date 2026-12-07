@@ -59,9 +59,9 @@ const environment = z.object({
   VOICEBOX_REFERENCE_TEXT: z.string().trim().min(1),
   VOICEBOX_MODEL_SIZE: z.enum(["1.7B", "0.6B"]).default("1.7B"),
   PYTHON_EXECUTABLE: z.string().default("python"),
-  TTS_VOICE: z.string().default("en-IN-PrabhatNeural"),
-  TTS_RATE: z.string().default("-4%"),
-  TTS_PITCH: z.string().default("-2Hz"),
+  TTS_VOICE: z.string().default("hi-IN-MadhurNeural"),
+  TTS_RATE: z.string().default("+1%"),
+  TTS_PITCH: z.string().default("+0Hz"),
   SHEET_TAB: z.string().default("Sheet1"),
   GRAPH_API_VERSION: z
     .string()
