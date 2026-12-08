@@ -25,7 +25,7 @@ export const AudienceView: React.FC = () => {
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [analyzing, setAnalyzing] = useState(false);
-  const [analysisReport, setAnalysisReport] = useState<any>(null);
+  const [analysisReport, setAnalysisReport] = useState<unknown>(null);
   const [error, setError] = useState<string | null>(null);
 
   const fetchFeedback = async () => {
@@ -141,7 +141,7 @@ export const AudienceView: React.FC = () => {
       </div>
 
       {/* Analysis Report Modal / Drawer */}
-      {analysisReport && (
+      {analysisReport !== null && (
         <div className="p-5 rounded-xl bg-zinc-900/90 border border-indigo-500/30 shadow-xl space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-indigo-300 text-xs font-semibold">

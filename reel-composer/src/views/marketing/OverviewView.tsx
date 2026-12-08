@@ -19,8 +19,10 @@ import {
   Sparkles,
 } from 'lucide-react';
 
+import type { DashboardSection } from '@/src/components/marketing/Sidebar.tsx';
+
 interface OverviewViewProps {
-  onNavigate: (section: any) => void;
+  onNavigate: (section: DashboardSection) => void;
 }
 
 export const OverviewView: React.FC<OverviewViewProps> = ({ onNavigate }) => {

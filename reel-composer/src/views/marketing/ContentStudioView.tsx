@@ -48,7 +48,7 @@ export const ContentStudioView: React.FC<ContentStudioProps> = ({ onSwitchToManu
   const [videoStatus, setVideoStatus] = useState<{
     videoExists: boolean;
     videoUrl: string | null;
-    progress: any;
+    progress: { stage?: string; status?: string; updatedAt?: string } | null;
   } | null>(null);
   const [isGeneratingVideo, setIsGeneratingVideo] = useState(false);
 
@@ -74,7 +74,13 @@ export const ContentStudioView: React.FC<ContentStudioProps> = ({ onSwitchToManu
   const fetchVideoStatus = async () => {
     try {
       const res = await marketingApi.getVideoStatus();
-      setVideoStatus(res);
+      setVideoStatus(
+        res as {
+          videoExists: boolean;
+          videoUrl: string | null;
+          progress: { stage?: string; status?: string; updatedAt?: string } | null;
+        }
+      );
     } catch {}
   };
 
@@ -356,7 +362,7 @@ export const ContentStudioView: React.FC<ContentStudioProps> = ({ onSwitchToManu
                     </button>
                     <select
                       value={selectedTheme}
-                      onChange={(e) => setSelectedTheme(e.target.value as any)}
+                      onChange={(e) => setSelectedTheme(e.target.value as '' | 'whiteboard-editorial' | 'terminal-dark' | 'split-comparison')}
                       title="Visual Theme Preset"
                       className="bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-[11px] text-zinc-200 focus:outline-none focus:border-indigo-500"
                     >

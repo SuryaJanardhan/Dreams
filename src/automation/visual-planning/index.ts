@@ -480,7 +480,7 @@ export function normalizeGeneratedVisualPlan(value: unknown): unknown {
           if (!s || typeof s !== "object" || Array.isArray(s)) return s;
           const shape = s as Record<string, unknown>;
           const rawKind = String(shape.kind || "").toLowerCase().trim();
-          const kind = validKinds.includes(rawKind as any) ? rawKind : "rect";
+          const kind = (validKinds as readonly string[]).includes(rawKind) ? rawKind : "rect";
           const normalizeCoord = (val: unknown, fallback: number) => {
             const n = Number(val);
             if (!Number.isFinite(n)) return fallback;
@@ -540,7 +540,7 @@ export function normalizeGeneratedVisualPlan(value: unknown): unknown {
         return entry;
       const action = entry as Record<string, unknown>;
       let op = String(action.action || "").toLowerCase().trim();
-      if (!operations.includes(op as any)) {
+      if (!(operations as readonly string[]).includes(op)) {
         if (
           ["show", "appear", "display", "enter", "intro", "introduce"].includes(
             op,
@@ -644,7 +644,7 @@ export function normalizeGeneratedVisualPlan(value: unknown): unknown {
         return entry;
       const action = entry as Record<string, unknown>;
       let camAction = String(action.action || "").toLowerCase().trim();
-      if (!cameraActions.includes(camAction as any)) {
+      if (!(cameraActions as readonly string[]).includes(camAction)) {
         if (camAction.includes("in") || camAction.includes("zoom"))
           camAction = "push-in";
         else if (camAction.includes("out")) camAction = "pull-out";

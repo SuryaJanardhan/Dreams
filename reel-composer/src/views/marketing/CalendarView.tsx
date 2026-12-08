@@ -68,14 +68,14 @@ export const CalendarView: React.FC = () => {
     e.preventDefault();
     try {
       setError(null);
-      const created: any = await marketingApi.addScheduledPost({
+      const created = (await marketingApi.addScheduledPost({
         contentId: selectedIdeaId || 'manual-custom',
         title,
         platform,
         scheduledTime: new Date(scheduledTime).toISOString(),
         status: 'scheduled',
         caption,
-      });
+      })) as { warning?: string };
       if (created.warning) setWarningNote(created.warning);
       setShowAddModal(false);
       await fetchAll();
@@ -237,7 +237,7 @@ export const CalendarView: React.FC = () => {
                   <label className="block text-zinc-400 font-medium mb-1">Platform</label>
                   <select
                     value={platform}
-                    onChange={(e) => setPlatform(e.target.value as any)}
+                    onChange={(e) => setPlatform(e.target.value as 'youtube' | 'instagram' | 'facebook')}
                     className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-indigo-500"
                   >
                     <option value="youtube">YouTube Shorts</option>

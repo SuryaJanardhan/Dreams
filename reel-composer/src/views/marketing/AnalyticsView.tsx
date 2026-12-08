@@ -18,8 +18,19 @@ interface AuditReport {
   platformComparisonInsights: string;
 }
 
+interface PerformanceItem {
+  contentId?: string;
+  title?: string;
+  platform?: string;
+  views?: number;
+  retentionPercent?: number;
+  engagementRate?: number;
+  likes?: number;
+  shares?: number;
+}
+
 export const AnalyticsView: React.FC = () => {
-  const [data, setData] = useState<any[]>([]);
+  const [data, setData] = useState<PerformanceItem[]>([]);
   const [auditReport, setAuditReport] = useState<AuditReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [auditing, setAuditing] = useState(false);
@@ -30,7 +41,7 @@ export const AnalyticsView: React.FC = () => {
       setLoading(true);
       setError(null);
       const res = await marketingApi.getAnalytics();
-      setData(res.performance || []);
+      setData((res.performance || []) as PerformanceItem[]);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -47,7 +58,7 @@ export const AnalyticsView: React.FC = () => {
       setAuditing(true);
       setError(null);
       const res = await marketingApi.auditPerformance();
-      setAuditReport(res);
+      setAuditReport(res as AuditReport);
       await fetchAnalytics();
     } catch (err) {
       setError(`Performance audit failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -263,11 +274,11 @@ export const AnalyticsView: React.FC = () => {
                   <td className="py-3 px-3 font-mono">{item.shares?.toLocaleString()}</td>
                   <td className="py-3 px-3">
                     <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono uppercase ${
-                      item.retentionPercent > 65
+                      (item.retentionPercent ?? 0) > 65
                         ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
                         : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
                     }`}>
-                      {item.retentionPercent > 65 ? 'High Performer' : 'Needs Hook Revision'}
+                      {(item.retentionPercent ?? 0) > 65 ? 'High Performer' : 'Needs Hook Revision'}
                     </span>
                   </td>
                 </tr>

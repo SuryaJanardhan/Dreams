@@ -210,7 +210,7 @@ export const AGENT_REGISTRY: AgentSpec[] = [
 
 export const AgentsView: React.FC = () => {
   const [runningAgent, setRunningAgent] = useState<string | null>(null);
-  const [activeOutput, setActiveOutput] = useState<{ agent: string; result: any } | null>(null);
+  const [activeOutput, setActiveOutput] = useState<{ agent: string; result: unknown } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isFullCycleRunning, setIsFullCycleRunning] = useState(false);
 
@@ -218,7 +218,7 @@ export const AgentsView: React.FC = () => {
     try {
       setRunningAgent(agent.id);
       setError(null);
-      const res = await marketingApi.triggerAgent(agent.id);
+      const res = (await marketingApi.triggerAgent(agent.id)) as { result?: unknown };
       setActiveOutput({ agent: agent.name, result: res.result });
     } catch (err) {
       setError(`Agent ${agent.name} failed: ${err instanceof Error ? err.message : String(err)}`);

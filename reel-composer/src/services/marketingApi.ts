@@ -276,19 +276,19 @@ export const marketingApi = {
     return res.json();
   },
 
-  async analyzeAudience(): Promise<any> {
+  async analyzeAudience(): Promise<unknown> {
     const res = await fetch(`${API_BASE}/audience/analyze`, { method: 'POST' });
     if (!res.ok) throw new Error(`Analyze audience failed: ${res.statusText}`);
     return res.json();
   },
 
-  async getAnalytics(): Promise<{ performance: Array<any> }> {
+  async getAnalytics(): Promise<{ performance: Array<unknown> }> {
     const res = await fetch(`${API_BASE}/analytics`);
     if (!res.ok) throw new Error(`Analytics fetch failed: ${res.statusText}`);
     return res.json();
   },
 
-  async auditPerformance(): Promise<any> {
+  async auditPerformance(): Promise<unknown> {
     const res = await fetch(`${API_BASE}/analytics/audit`, { method: 'POST' });
     if (!res.ok) throw new Error(`Audit performance failed: ${res.statusText}`);
     return res.json();
@@ -306,7 +306,7 @@ export const marketingApi = {
     return res.json();
   },
 
-  async runFullCycle(topic?: string): Promise<any> {
+  async runFullCycle(topic?: string): Promise<unknown> {
     const res = await fetch(`${API_BASE}/orchestrator/cycle`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -316,7 +316,7 @@ export const marketingApi = {
     return res.json();
   },
 
-  async triggerAgent(role: string, payload?: Record<string, any>): Promise<any> {
+  async triggerAgent(role: string, payload?: Record<string, unknown>): Promise<unknown> {
     const res = await fetch(`${API_BASE}/agents/${role}/trigger`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -326,7 +326,7 @@ export const marketingApi = {
     return res.json();
   },
 
-  async triggerVisualPlanning(scriptId: string): Promise<any> {
+  async triggerVisualPlanning(scriptId: string): Promise<unknown> {
     const res = await fetch(`${API_BASE}/visuals/${scriptId}/plan`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -366,7 +366,7 @@ export const marketingApi = {
     return res.json();
   },
 
-  async getVideoStatus(): Promise<{ videoExists: boolean; videoUrl: string | null; progress: any }> {
+  async getVideoStatus(): Promise<{ videoExists: boolean; videoUrl: string | null; progress: unknown }> {
     const res = await fetch(`${API_BASE}/video/status`);
     if (!res.ok) throw new Error(`Video status failed: ${res.statusText}`);
     return res.json();

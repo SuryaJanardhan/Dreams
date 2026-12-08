@@ -157,7 +157,7 @@ export const BrandView: React.FC = () => {
               <label className="block text-zinc-400 font-medium mb-1">Agent Autonomy Level</label>
               <select
                 value={brand.automationLevel}
-                onChange={(e) => setBrand({ ...brand, automationLevel: e.target.value as any })}
+                onChange={(e) => setBrand({ ...brand, automationLevel: e.target.value as 'manual' | 'assisted' | 'autonomous' })}
                 className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-indigo-500"
               >
                 <option value="manual">Manual (Operator approves every idea and script)</option>
@@ -170,7 +170,7 @@ export const BrandView: React.FC = () => {
               <label className="block text-zinc-400 font-medium mb-1">Preferred Reel Length</label>
               <select
                 value={brand.preferredContentLength}
-                onChange={(e) => setBrand({ ...brand, preferredContentLength: e.target.value as any })}
+                onChange={(e) => setBrand({ ...brand, preferredContentLength: e.target.value as '15s' | '30s' | '60s' | 'mixed' })}
                 className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-indigo-500"
               >
                 <option value="15s">15 Seconds (Rapid hook & single insight)</option>
