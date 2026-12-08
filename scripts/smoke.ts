@@ -169,6 +169,12 @@ async function main() {
         else await route.abort();
       });
       await page.goto(editorBase);
+      const openStudioBtn = page.getByRole("button", {
+        name: "Open Scene Studio",
+      });
+      if (await openStudioBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
+        await openStudioBtn.click();
+      }
       await page
         .getByRole("button", { name: "Or enter manual mode (No AI features)" })
         .click();
