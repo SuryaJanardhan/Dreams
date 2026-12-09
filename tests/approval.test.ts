@@ -191,7 +191,7 @@ class ApprovalHttpFixture extends Http {
   ): Promise<T> {
     this.calls.push({ url, request });
     const value = url.includes("/object/sign/")
-      ? { signedURL: "/storage/v1/object/sign/videos/reviews/signed" }
+      ? { signedURL: "/object/sign/videos/reviews/signed" }
       : [];
     return schema.parse(value);
   }
@@ -222,7 +222,10 @@ test("review request stores only a token hash before emailing safe GET links", a
   links = { reviewUrl: request.reviewUrl, previewUrl: request.previewUrl };
   assert.equal(request.approval.status, "pending");
   assert.ok(links?.reviewUrl.includes("/functions/v1/review-approval#token="));
-  assert.ok(links?.previewUrl.startsWith("https://project.supabase.co/"));
+  assert.equal(
+    links?.previewUrl,
+    "https://project.supabase.co/storage/v1/object/sign/videos/reviews/signed",
+  );
   const reviewUrl = new URL(links?.reviewUrl ?? "");
   assert.equal(reviewUrl.search, "");
   const token = new URLSearchParams(reviewUrl.hash.slice(1)).get("token");

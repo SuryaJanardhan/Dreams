@@ -134,7 +134,14 @@ export class ApprovalStore {
         body: JSON.stringify({ expiresIn: seconds }),
       },
     );
-    return new URL(signed.signedURL, this.config.SUPABASE_URL).href;
+    if (/^https?:\/\//i.test(signed.signedURL)) return signed.signedURL;
+    const base = this.config.SUPABASE_URL.replace(/\/+$/, "");
+    const path = signed.signedURL.startsWith("/")
+      ? signed.signedURL
+      : `/${signed.signedURL}`;
+    return path.startsWith("/storage/v1/")
+      ? `${base}${path}`
+      : `${base}/storage/v1${path}`;
   }
 
   async prepare(
