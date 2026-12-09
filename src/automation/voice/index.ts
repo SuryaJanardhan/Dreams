@@ -70,7 +70,7 @@ export function createVoice(config: Config, signal: () => AbortSignal) {
             "-i",
             raw,
             "-af",
-            "silenceremove=start_periods=1:start_duration=0.01:start_threshold=-52dB,loudnorm=I=-16:TP=-1.5:LRA=11",
+            "atempo=0.965,silenceremove=start_periods=1:start_duration=0.01:start_threshold=-52dB,loudnorm=I=-16:TP=-1.5:LRA=11",
             "-ar",
             "24000",
             path,
