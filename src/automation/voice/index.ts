@@ -5,6 +5,7 @@ import type { ContentPlan, Narration, Workspace } from "../domain.js";
 import { command, assertAudio } from "../operations/media.js";
 import { twice } from "../operations/http.js";
 import { synthesizeNeuralAudio, type NeuralVoiceOptions } from "./neural.js";
+import { synthesizeGeminiFlashAudio } from "./gemini.js";
 
 export function validateNarrationDuration(duration: number) {
   if (duration < 35 || duration > 65)
@@ -34,6 +35,20 @@ export function createNeuralVoice(
 export function createVoice(config: Config, signal: () => AbortSignal) {
   return (plan: ContentPlan, workspace: Workspace): Promise<Narration> =>
     twice(async () => {
+      try {
+        const neural = createNeuralVoice(signal);
+        return await neural(plan, workspace);
+      } catch {
+        const path = workspace.file("narration.wav");
+        const info = await synthesizeGeminiFlashAudio(
+          plan.narration,
+          path,
+          signal(),
+        );
+        validateNarrationDuration(info.duration);
+        return { path, ...info, source: "fixture-voice" as const };
+      }
+      /* Preserved Voicebox flow (commented out per request in favor of edge-tts + Gemini Flash fallback):
       if (process.env.USE_NEURAL_TTS === "true") {
         const neural = createNeuralVoice(signal);
         return neural(plan, workspace);
@@ -85,5 +100,6 @@ export function createVoice(config: Config, signal: () => AbortSignal) {
         const neural = createNeuralVoice(signal);
         return neural(plan, workspace);
       }
+      */
     });
 }
