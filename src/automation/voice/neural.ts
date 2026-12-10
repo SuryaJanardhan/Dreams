@@ -14,7 +14,7 @@ export async function synthesizeNeuralAudio(
   signal: AbortSignal,
   options: NeuralVoiceOptions = {},
 ): Promise<{ duration: number; sampleRate: number }> {
-  const voice = options.voice || process.env.TTS_VOICE || "en-IN-PrabhatNeural";
+  const voice = options.voice || process.env.TTS_VOICE || "en-IN-NeerjaExpressiveNeural";
   const rate = options.rate || process.env.TTS_RATE || "-3%";
   const pitch = options.pitch || process.env.TTS_PITCH || "+0Hz";
   const sampleRate = options.sampleRate || 24000;

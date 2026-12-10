@@ -41,7 +41,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_MODEL: ${{ secrets.CLOUDFLARE_MODEL || '@cf/google/gemma-4-26b-a4b-it' }}
       CLOUDFLARE_VISION_MODEL: ${{ secrets.CLOUDFLARE_VISION_MODEL || '@cf/google/gemma-4-26b-a4b-it' }}
-      TTS_VOICE: ${{ secrets.TTS_VOICE || 'en-IN-PrabhatNeural' }}
+      TTS_VOICE: ${{ secrets.TTS_VOICE || 'en-IN-NeerjaExpressiveNeural' }}
       TTS_RATE: ${{ secrets.TTS_RATE || '-3%' }}
       TTS_PITCH: ${{ secrets.TTS_PITCH || '+0Hz' }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
