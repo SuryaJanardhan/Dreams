@@ -1,264 +1,66 @@
-# Dreams automated reels
-
-The active production entry point is `src/automation/main.ts`, launched by `npm run automation` on GitHub Actions. The new path uses strict TypeScript for Sheets, content, captions, frame rendering, publishing, and operations; a minimal Python engine synthesizes the cloned voice on CPU.
-
-One eligible Sheet row becomes a narrated technical explainer in a clean white illustrated style. AI produces a typed story and one continuous `VisualStory`; trusted TypeScript evolves persistent hand-designed SVG objects through narration-anchored actions, curved transfers, internal state changes, smooth layout reflow, and restrained camera framing. Highlighted captions, quiet music, and selective sound cues remain synchronized to the final voice. No generated executable scene code or cover card is used. The same 1080×1920, 60 fps master is submitted to YouTube, Instagram, and Facebook with platform-specific descriptions. A job is Completed only when all three providers confirm publication and return canonical links.
-
-Start with the [visual-pipeline plan](docs/MAIN_VISUAL_PIPELINE_PLAN.md), [implementation notes](docs/IMPLEMENTATION.md), and [effective decisions](docs/DECISIONS.md). Configure Actions secrets from `.env.example`. The twice-daily schedule is 06:00 and 18:00 UTC; scheduled execution may be delayed by GitHub.
-
-Failures preserve progress and successful links, set the Sheet's AutomationControl PAUSED flag, clean generated work where safe, and email outcomes. No automatic repost or provider fallback occurs. Clear PAUSED after investigating; terminal rows are not automatically requeued.
-
-Use Node 22 or newer. Install with `PUPPETEER_SKIP_DOWNLOAD=true npm ci` and `npm ci --prefix reel-composer`. Offline verification: `npm run check:migration`, `npm run typecheck`, `npm test`, `npm run build`, `npm run syntax`, and `npm run smoke`. Renderer tests and smoke checks need FFmpeg and Playwright Chromium (`npx playwright install chromium`). CI installs these tools. Tests do not publish to live providers.
-
-All 111 original first-party JavaScript files have been migrated to strict TypeScript, including the legacy pipeline and historical tools. Installation generates compatibility launchers for their old `.js` command paths. The composer editor also has strict compiler checks. Existing workflow and notification edits are preserved. See the [migration plan](docs/TYPESCRIPT_MIGRATION_PLAN.md), [file inventory](docs/TYPESCRIPT_MIGRATION_INVENTORY.md), and [results and limitations](docs/TYPESCRIPT_MIGRATION_RESULTS.md).
-
-The legacy pipeline and presenter code are separate from the active Actions production path. Historical tools with missing baseline implementations remain explicitly unavailable. Live provider integration and a complete 60-second CPU runtime benchmark remain unverified. Actions allowance and provider quotas depend on the account; zero cost is not guaranteed by this implementation.
-
-<details>
-<summary>Historical setup notes — legacy pipeline</summary>
-
-# 🎬 Dreams AI Video Maker (GitHub Actions Edition)
-
-**Dreams AI** is an end-to-end automated pipeline that transforms Google Sheet ideas into high-fidelity AI videos—running entirely on GitHub Actions for $0 cost.
-
----
-
-**Estimated Run Time for full Automation**
-**Note**: This is an estimated run time and may vary depending on the speed of the GitHub Actions runner and the size of the video. Normal Lip-Sync takes only 20-25 minutes but the repo workflow has advanced GAN to increase the final vedio output quality which takes more time on CPU.
-
-**CPU**:
-
-- **Script Generation**: 3 minutes
-- **Voice Cloning**: 7 minutes
-- **Lip-Sync**: 4 hours( Advanced GAN)
-- **Composition**: 20 minutes
-- **Upload**: 10 minutes
-- **Total**: 4 hours 40 minutes
-
-**GPU**:
-
-- **Script Generation**: 3 minutes
-- **Voice Cloning**: 7 minutes
-- **Lip-Sync**: 20 minutes
-- **Composition**: 20 minutes
-- **Upload**: 10 minutes
-- **Total**: 1 hour 2 minutes
-
-## 💡 Motivation
-
-> It all started from a young boy who had intrest in doing content on social media.
-> "Ideas arrive at any time; development shouldn't be the bottleneck. Dreams AI bridges the gap between a single-row thought and a multi-platform social media presence, handling the script, voice, visuals, and distribution while you sleep."
-
-## 🏗️ How it Works
-
-1.  **Trigger**: GitHub Actions wakes up via a **Cron Job** and checks your Google Sheet for rows marked as "Not Posted".
-2.  **Voice Cloning**: Your personalized AI voice is synthesized using a reference audio sample in `assets/Base-audio.mp3`.
-3.  **Lip-Sync**: The generated audio is synced to a base video in `assets/Base-vedio.mp4`. (Auto-downloaded via secret if missing).
-4.  **Composition**: The system uses a browser-based composer to generate dynamic AI visuals and animations.
-5.  **Distribution**: Final videos are uploaded to **Supabase** and social media links are updated in your Sheet.
-
----
-
-## 📋 Google Sheet Setup
-
-Your Google Sheet must have the following headers (case-insensitive):
-
-| Column Header   | Description                                                           |
-| :-------------- | :-------------------------------------------------------------------- |
-| **SNO**         | Serial Number.                                                        |
-| **Idea**        | The theme/topic for the AI to expand into a script.                   |
-| **Description** | Context for the AI to understand the core message.                    |
-| **Status**      | Must be `Not Posted` to trigger. Updates to `Processing` or `Posted`. |
-| **YT Link**     | (Output) Updated with the Published YouTube link.                     |
-| **Insta Link**  | (Output) Updated with the Published Instagram Reel link.              |
-| **FB Link**     | (Output) Updated with the Published Facebook Video link.              |
-| **Timestamp**   | (Output) Updated with completion time.                                |
-
----
-
-## 📁 Asset Specifications (Requirements)
-
-For the best results, your template assets must follow these constraints:
-**For local use case you must keep the below mentioned three files(exact file names) in the assets directory**
-
-### 🎬 `assets/Base-vedio.mp4`
-
-- **Fallback**: If not checked into Git, define `BASE_VIDEO_DRIVE_ID` in GitHub Secrets to download it on-the-fly.
-- **Duration**: **100 seconds minimum** (Ensures enough buffer for long scripts).
-- **Framing**: **Close-up or Half-body** shot.
-- **Stability**: **Fixed frame** (Static camera, neutral background).
-- **Movement**: Natural blinking and slight head movement is okay, but avoid sudden shifts.
-
-### 🎤 `assets/Base-audio.mp3`
-
-- **Duration**: **< 10 seconds** (Best for zero-shot voice cloning quality).
-- **Quality**: Crystal clear audio, no background noise, minimal reverb.
-
-### 🎤 `assets/Bgm.m4a`
-
-- **Purpose**: Background music for the final reel.
-- **Default Volume**: **0.2 (20%)** in the automated pipeline.
-- **Formats Supported**: `.m4a`, `.mp3`, `.wav`.
-
-### 🌟 Publishing Capabilities
-
-- **Triple-Platform Push**: Automatically uploads unique reels to **YouTube Shorts**, **Instagram Reels**, and **Facebook Reels**.
-- **Deterministic Voice**: Uses **Voicebox** (Qwen3-TTS) as the mandatory audio engine.
-- **Supabase Staging**: Requires a storage bucket named `videos` for temporary hosting during Meta uploads.
-- **Premium Mode Toggle**: Switch between standard Wav2Lip and high-definition **GFPGAN** restoration using the `USE_PREMIUM_WAV2LIP` flag.
-
----
-
-### 🔐 GitHub Actions Secrets (Environment Variables)
-
-Add these to your **Settings > Secrets and variables > Actions**.
-
-| Secret                      | Description                                                                                   |
-| :-------------------------- | :-------------------------------------------------------------------------------------------- |
-| `BASE_VIDEO_DRIVE_ID`       | Google Drive ID of your base video (e.g., `1Tc0...`).                                         |
-| `GEMINI_API_KEY`            | Primary key for scripts and logic.                                                            |
-| `GROQ_API_KEYS`             | Comma-separated pool of 1–4 Groq API keys for Qwen content, visual planning and image review. |
-| `GROQ_MODEL`                | Qwen model ID; defaults to `qwen/qwen3.8-27b`.                                                |
-| `ASSEMBLYAI_API_KEY`        | Required for automatic subtitle (SRT) generation.                                             |
-| `GOOGLE_SHEET_ID`           | The ID from your sheet's URL.                                                                 |
-| `GOOGLE_CREDENTIALS`        | Service Account JSON.                                                                         |
-| `GOOGLE_CLIENT_ID`          | OAuth Client ID for YouTube.                                                                  |
-| `GOOGLE_CLIENT_SECRET`      | OAuth Client Secret for YouTube.                                                              |
-| `YOUTUBE_REFRESH_TOKEN`     | OAuth Refresh Token for YouTube.                                                              |
-| `INSTAGRAM_ACCOUNT_ID`      | Your Instagram Business Account ID.                                                           |
-| `INSTAGRAM_ACCESS_TOKEN`    | Long-lived Facebook User Access Token.                                                        |
-| `FACEBOOK_PAGE_ID`          | Your target Facebook Page ID.                                                                 |
-| `FACEBOOK_ACCESS_TOKEN`     | Permanent Page Access Token.                                                                  |
-| `SUPABASE_URL`              | Your Supabase Project URL.                                                                    |
-| `SUPABASE_SERVICE_ROLE_KEY` | Service Role Key for bucket access.                                                           |
-| `SUPABASE_BUCKET`           | Bucket name (default: `videos`).                                                              |
-| `EMAIL_USER`                | Gmail address for login.                                                                      |
-| `EMAIL_APP_PASSWORD`        | Gmail App Password.                                                                           |
-| `NOTIFICATION_EMAIL`        | Destination for completion links.                                                             |
-| `USE_PREMIUM_WAV2LIP`       | Set to `true` to enable **GFPGAN** face restoration (High CPU usage).                         |
-
----
-
-## 🚀 Setup & Installation
-
-### 🛠️ Local Setup (npm & pip)
-
-Follow these steps to run the pipeline on your local machine:
-
-1.  **Clone & Install**:
-    ```bash
-    git clone https://github.com/Surya2004-janardhan/Dreams.git
-    cd Dreams
-    npm install
-    ```
-2.  **Environment Configuration**:
-    - Create a `.env` file in the root.
-    - Copy keys from [`.env.example`](.env.example) and fill them in.
-3.  **Prepare Assets**:
-    - Place your 100s+ template video at `assets/Base-vedio.mp4` .
-    - Place your voice sample (audio < 10 seconds clean) at `assets/Base-audio.mp3`.
-    - Place your background music at `assets/Bgm.m4a`.
-4.  **Run Reel-composer**:
-    ```bash
-    cd reel-composer
-    npm install
-    npm run dev
-    ```
-5.  **Voicebox Setup**:
-    - You don't have to do anything the base Qwen3-TTS-12Hz-1.7B model is automatically loaded from the system global HuggingFace cache for the first time it is gonna download automatically.
-
-6.  **Wav2lip Setup**:
-    Wav2Lip requires pre-trained models. Run these commands from the root to download them:
-    ```bash
-    # Install gdown if you don't have it
-    pip install gdown
-
-    # Create directories
-    mkdir -p wav2lip/checkpoints
-    mkdir -p wav2lip/face_detection/detection/sfd
-
-    # Download Models (Google Drive)
-    gdown 1mF-3k82JnizTvP9R2PWLPsGfOEBa82pr -O wav2lip/checkpoints/wav2lip_gan.pth
-    gdown 1hxwNL1lzclbRnyugv1q8rmk6JlqumOoh -O wav2lip/face_detection/detection/sfd/s3fd.pth
-
-    # Download GFPGAN (Direct GitHub Link)
-    curl -L https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth -o wav2lip/checkpoints/GFPGANv1.4.pth
-    ```
-7.  **Run Automation**:
-    ```bash
-    # Ensure that all the above steps are properly done
-    node src/main_automation.js
-    ```
-
-## 📝 Notes
-
-- **Mandatory Voicebox**: Gemini TTS support has been removed to ensure a consistent, professional brand voice. You **must** have `Base-audio.mp3` in your assets.
-- **Fail-Fast Workflow**: If Voicebox synthesis fails, the workflow will stop immediately to avoid generating low-quality content, and you will receive a notification via the configured email service.
-- **My suggestions**:
-- You can see the global logs while running the automation. If you encounter any issue, the detailed logs help you to understand the error, or you can raise an issue via github.
-- The repo is not so clean and modularized, and soon I will make it clean and modularized.
-- If you really want deterministic results, I recommend using the above raw approach instead of Docker, since I have not tried the new version of this repo on Docker yet. Feel free to raise an issue particularly for the Docker setup and run.
-- You can customize several sections of this repo as per your requirements.
-
-**Visuals are a bottleneck; refactoring the base prompt using a strong model wins**
-
-### 🛡️ AI API Resilience (Groq Fallback)
-
-The system is built to be "Self-Healing." If your Gemini API keys are expired, hit rate limits, or encounter network issues:
-
-1. It will automatically retry with any other available Gemini keys.
-2. If all Gemini keys fail, it will switch to **Groq (Llama 3.3)** as a secondary provider for Scripts, Visual Prompts, and Social Captions.
-3. This ensures your automation pipeline never stops mid-run.
-
----
-
-### 🐳 Dockerized Setup (Recommended)
-
-Run the entire pipeline in a consistent, isolated environment:
-
-1.  **Build the Container**:
-    ```bash
-    docker-compose build
-    ```
-2.  **Configure Environment**:
-    - Ensure your `.env` file is populated.
-3.  **Run the Pipeline**:
-    ```bash
-    docker-compose up
-    ```
-    _Note: The container will handle all system dependencies like FFmpeg and Playwright automatically._
-
----
-
-## 📜 Documentation
-
-For a deep dive into setting up GitHub Actions infrastructure and secrets, see **[.github/workflow.md](.github/workflow.md)**.
-
-## Note
-
-- This is only a prototype, it is not a production-ready system.
-
-## Tips
-
-- Refactor script, captions, descriptions prompts to AI as per your need.
-- Refactor the visual prompt to AI as per your need.
-- Refactor sheet service as per your sheet layout.
-- Modify the email service as per your need.
-- Update with new social services if u want to add a new platform.
-- Utilize strong models if you have access to them (e.g. Gemini 3 Pro, GPT-5, etc.).
-
-## Thanks
-
-- Thanks to the developers of Wav2Lip, Voicebox.
-- Special thanks to the repo [https://github.com/prasannathapa/reel-composer] creator prasannathapa inspired me to merge my own old version with reel-composer.
-
-## Contributions
-
-- Feel free to open an issue or a pull request.
-- Willing to discuss new features or improvements.
-
-## License
-
-- This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-</details>
+# Dreams
+
+A Google Sheet row walks into GitHub Actions and walks out as a 1080x1920, 60 fps technical reel, complete with Indian English narration, word-synced captions, deterministic SVG motion, and a human-in-the-loop approval gate before a single frame touches YouTube, Instagram, or Facebook.
+
+Live studio & command centre UI: [suryajanardhan.github.io/Dreams](https://suryajanardhan.github.io/Dreams/)
+
+## How a Row Becomes a Reel
+
+```mermaid
+flowchart LR
+    A["Google Sheet (Not Posted)"] --> B["Research & Script (Groq / Cloudflare)"]
+    B --> C["VisualStory + Typed SVG Scenes"]
+    C --> D["Voice (edge-tts en-IN-NeerjaExpressiveNeural -> Gemini Flash fallback)"]
+    D --> E["Playwright 1080x1920@60fps + FFmpeg"]
+    E --> F["Quality Gate (LUFS, occupancy, visual judge)"]
+    F --> G["Supabase Staging + Email Review"]
+    G -->|"Confirm approval"| H["YouTube + Instagram + Facebook"]
+```
+
+No browser screen-recording, no generated executable scene code, and no blind auto-posting. Everything is typed, rendered frame-by-frame, loudness-normalized (`-16 LUFS`), and held behind a single-use approval token.
+
+## Workflows & Schedule
+
+| Workflow | Trigger | What it does |
+| :--- | :--- | :--- |
+| [reel-automation.yml](.github/workflows/reel-automation.yml) | `0 2,14 * * *` (7:30 AM / 7:30 PM IST), `workflow_dispatch`, `repository_dispatch` | Processes pending approvals, generates one reel, and emails review links around 8:00 AM / 8:00 PM IST. |
+| [verify.yml](.github/workflows/verify.yml) | Push & PR | Runs `check:migration`, `typecheck`, `test`, `build`, `syntax`, and Playwright `smoke`. |
+| [pages.yml](.github/workflows/pages.yml) | Push to `main`, `workflow_dispatch` | Builds `reel-composer` and deploys it to GitHub Pages. |
+| [credential-diagnostics.yml](.github/workflows/credential-diagnostics.yml) | `workflow_dispatch` | Validates provider tokens and SMTP/Supabase connectivity without publishing. |
+
+Manual `workflow_dispatch` operations on `reel-automation.yml`: `production`, `resume_retry`, `reset_sheet_drafts`, `social_inventory`, `facebook_rebrand_hide`, `youtube_rebrand_unlist`.
+
+## Architecture Choices
+
+* **Voice first, frames follow:** Narration duration drives caption timing, beat transitions, and total frame count. Primary synthesis uses `edge-tts` (`en-IN-NeerjaExpressiveNeural` at `-3%` rate) with automatic fallback to `gemini-2.5-flash-preview-tts` (`src/automation/voice/`). The older CPU Voicebox (`Qwen3-TTS-12Hz-1.7B-Base`) flow remains preserved in comments.
+* **Deterministic visual engine:** AI writes a typed `VisualStory` plan; trusted TypeScript in `src/automation/rendering/` interpolates persistent SVG/HTML objects, curved data transfers, layout reflow, and camera framing at exact 60 fps timestamps.
+* **Two-step human gate:** Review emails deliver a signed `/storage/v1/object/sign/...` video preview and single-use SHA-256 token links (`72h` TTL). Email link scanners cannot accidentally publish because the Supabase `review-approval` Edge Function requires an explicit confirmation click before dispatching `approval-decision`.
+* **Circuit breaker over silent retries:** Any failure preserves partial links, sets `PAUSED` in `AutomationControl`, cleans temporary workspaces, and emails a diagnostic summary. Clear `PAUSED` (or run `resume_retry`) after fixing the root cause.
+
+## Local Setup & Verification
+
+Requires **Node 22+**, **FFmpeg**, and **Playwright Chromium**.
+
+```bash
+PUPPETEER_SKIP_DOWNLOAD=true npm ci
+npm ci --prefix reel-composer
+npx playwright install chromium
+
+npm run check:migration   # Zero explicit `any` across 237 TS inputs
+npm run typecheck         # Automation, legacy, and reel-composer
+npm test                  # 82 unit & rendering integration tests
+npm run build             # Emits automation, legacy, and Vite bundle
+npm run syntax            # Syntax-checks emitted JS
+npm run smoke             # End-to-end server + Playwright studio smoke
+```
+
+## Documentation Map
+
+| Guide | Focus |
+| :--- | :--- |
+| [MAIN_VISUAL_PIPELINE_PLAN.md](docs/MAIN_VISUAL_PIPELINE_PLAN.md) | Visual story schema, layout rules, and scene transitions |
+| [IMPLEMENTATION.md](docs/IMPLEMENTATION.md) | Module boundaries and runtime contracts |
+| [APPROVAL_GATE.md](docs/APPROVAL_GATE.md) | Supabase staging, token hashing, and dispatch flow |
+| [MANUAL_RECOVERY.md](docs/MANUAL_RECOVERY.md) | Handling `PAUSED` states and failed rows safely |
+| [DECISIONS.md](docs/DECISIONS.md) | Architectural trade-offs and constraints |
+| [PROJECT_MAP.md](docs/PROJECT_MAP.md) | Full file inventory across `src/` and `reel-composer/` |
