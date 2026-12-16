@@ -53,22 +53,32 @@ export class VisualQualityError extends Error {
 }
 
 export function requireVisualQuality(review: z.infer<typeof reviewSchema>) {
-  const scores = [
+  const coreScores = [
     review.technicalMeaning,
     review.sequenceClarity,
     review.visualRelevance,
     review.cleanliness,
+    review.captionReadability,
+  ];
+  const scores = [
+    ...coreScores,
     review.consistency,
     review.continuity,
     review.illustrationQuality,
     review.motionCoherence,
-    review.captionReadability,
   ];
-  if (scores.some((score) => score < 80) || review.issues.length)
-    throw new VisualQualityError(review.issues, scores);
-  return Math.round(
+  const average = Math.round(
     scores.reduce((sum, score) => sum + score, 0) / scores.length,
   );
+  const hasBlockingDefect =
+    coreScores.some((score) => score < 80) ||
+    scores.some((score) => score < 65) ||
+    average < 80 ||
+    (review.issues.length > 0 && average < 85);
+  if (hasBlockingDefect) {
+    throw new VisualQualityError(review.issues, scores);
+  }
+  return average;
 }
 
 export interface QualityValidationResult {

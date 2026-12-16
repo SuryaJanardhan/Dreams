@@ -1489,12 +1489,12 @@ Return JSON:
 
 Storytelling rules:
 1. Use "continue" by default to evolve the current causal flow smoothly. Reuse the exact same node "id" (e.g. "user-client") across clauses whenever the same entity stays relevant so it persists without jumping.
-2. Use "switch" sparingly (at most 1 to 2 times in the entire video, mainly for the final payoff) and ALWAYS include at least one shared anchor node "id" from the previous clause so the viewer keeps spatial continuity (never cut to an isolated code-card or isolated timer without its parent system context):
-   - Explaining JWT structure / claims / payload -> switch to "token-anatomy" with a "code-card" or "token" alongside the existing "client" or "server-cluster" anchor!
+2. Use "switch" sparingly (at most 1 to 2 times in the entire video) and ALWAYS include at least one shared anchor node "id" from the previous clause so the viewer keeps spatial continuity:
+   - ONLY use "token-anatomy" ("code-card") when the topic is literally about token/code/payload syntax (e.g. JWT, JSON, SQL). NEVER inject raw code syntax into infrastructure or cluster architecture topics (e.g. Kubernetes, networking, databases).
    - Explaining overload / bottleneck / scaling limit -> switch to "bottleneck-queue" with a "queue" + "database" + action "fail" or "queue-advance"!
    - Explaining signature verification / shared secret -> switch to "key-verify" with a "lock" + "server-cluster" + action "lock" / "succeed"!
-   - Concluding tradeoff / comparison -> switch to "payoff-table" with kind "table" and 3-column rows comparing the approaches!
-3. Keep node labels crisp (1-3 words) and use distinct kinds (token, queue, lock, code-card, database, server-cluster, client, table) so every scene visually embodies the spoken words. ${error ? `Fix: ${error}` : ""}`,
+   - ONLY use "payoff-table" ("table") for explicit A-vs-B comparison topics; for single-system architecture explainers, conclude on the live system diagram ("flow-transfer" or "key-verify") instead of replacing the world with a table!
+3. Never drop the canvas down to a single isolated icon; keep at least 2 connected system nodes visible per beat. Keep node labels crisp (1-3 words) and use distinct kinds (token, queue, lock, code-card, database, server-cluster, client, table) so every scene visually embodies the spoken words. ${error ? `Fix: ${error}` : ""}`,
         clauseStoryboardSchema,
       );
       const compiledPlan = compileStoryboardToVisualPlan(storyboard, content);
