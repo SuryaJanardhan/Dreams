@@ -19,6 +19,10 @@ import {
   evaluateTimelineAt,
 } from "../src/automation/rendering/timeline.js";
 import {
+  compileStoryboardToVisualPlan,
+  splitBeatIntoClauses,
+} from "../src/automation/visual-planning/clause-compiler.js";
+import {
   safeVisualBox,
   safeVisualIdentifier,
   visualContentBrief,
@@ -649,4 +653,53 @@ test("validateVisualPlan rejects sparse canvas layouts where active objects occu
     () => validateVisualPlan(sparsePlan, content),
     /too sparse/,
   );
+});
+
+test("compileStoryboardToVisualPlan preserves a structural anchor across non-table switches", () => {
+  const content: ContentPlan = {
+    type: "question",
+    title: "Cache Stampede Protection",
+    narration: "Requests hit the API server. Singleflight deduplicates concurrent misses.",
+    beats: [
+      { id: "b1", purpose: "setup", text: "Requests hit the API server." },
+      { id: "b2", purpose: "mechanism", text: "Singleflight deduplicates concurrent misses." },
+    ],
+    copies: {
+      youtube: { title: "Cache Stampede Protection", description: "Desc" },
+      instagram: { title: "Cache Stampede Protection", description: "Desc" },
+      facebook: { title: "Cache Stampede Protection", description: "Desc" },
+    },
+    research: { mode: "gemini-best-effort", summary: "Res", sources: [] },
+    grade: 90,
+  };
+  const clauses = content.beats.flatMap((beat) => splitBeatIntoClauses(beat));
+  const plan = compileStoryboardToVisualPlan(
+    {
+      clauses: [
+        {
+          clauseId: clauses[0]!.id,
+          mode: "continue",
+          archetype: "flow-transfer",
+          action: "reveal",
+          nodes: [
+            { id: "api-server", kind: "server-cluster", label: "API Server", semantic: "active" },
+            { id: "cache-node", kind: "database", label: "Redis Cache", semantic: "structure" },
+          ],
+        },
+        {
+          clauseId: clauses[1]!.id,
+          mode: "switch",
+          archetype: "token-anatomy",
+          action: "highlight-code",
+          nodes: [
+            { id: "singleflight-code", kind: "code-card", label: "Singleflight", semantic: "success" },
+          ],
+        },
+      ],
+    },
+    content,
+  );
+  const switchClear = plan.timeline.find((a) => a.id.startsWith("sw-clear-"));
+  assert.ok(switchClear, "expected sw-clear action");
+  assert.deepEqual(switchClear.objectIds, ["cache-node"]);
 });

@@ -33,11 +33,13 @@ export async function synthesizeGeminiFlashAudio(
   signal: AbortSignal,
 ): Promise<{ duration: number; sampleRate: number }> {
   const apiKey =
-    process.env.GEMINI_API_KEY_FOR_AUDIO || process.env.GEMINI_API_KEY;
+    process.env.GEMINI_API_KEY_FOR_AUDIO ||
+    process.env.GEMINI_API_KEY ||
+    process.env.GEMINI_API_KEY_FOR_VISUALS;
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY_FOR_AUDIO or GEMINI_API_KEY is not set");
   }
-  const voiceName = process.env.GEMINI_TTS_VOICE || "Charon";
+  const voiceName = process.env.GEMINI_TTS_VOICE || "Orus";
   const model = process.env.GEMINI_TTS_MODEL || "gemini-2.5-flash-preview-tts";
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
@@ -49,7 +51,7 @@ export async function synthesizeGeminiFlashAudio(
         {
           parts: [
             {
-              text: `Speak in a natural, conversational Indian English accent, clear and steady pacing, not robotic:\n\n${text.trim()}`,
+              text: `Speak as a confident, relatable Indian male tech creator in natural, conversational Indian English. Use authentic Indian English cadence, expressive emphasis on key concepts, and natural micro-pauses, never robotic or overly formal:\n\n${text.trim()}`,
             },
           ],
         },

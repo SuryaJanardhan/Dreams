@@ -41,7 +41,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_MODEL: ${{ secrets.CLOUDFLARE_MODEL || '@cf/google/gemma-4-26b-a4b-it' }}
       CLOUDFLARE_VISION_MODEL: ${{ secrets.CLOUDFLARE_VISION_MODEL || '@cf/google/gemma-4-26b-a4b-it' }}
-      TTS_VOICE: ${{ secrets.TTS_VOICE || 'en-IN-NeerjaExpressiveNeural' }}
+      TTS_VOICE: ${{ secrets.TTS_VOICE || 'en-IN-PrabhatNeural' }}
       TTS_RATE: ${{ secrets.TTS_RATE || '-3%' }}
       TTS_PITCH: ${{ secrets.TTS_PITCH || '+0Hz' }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -189,7 +189,7 @@ jobs:
           include-hidden-files: true
           retention-days: 7
       - name: Report setup failure before production
-        if: failure() && (github.event_name != 'workflow_dispatch' || inputs.operation == 'production') && steps.production.outcome == 'skipped'
+        if: failure() && steps.gate.outputs.ready == 'true' && (github.event_name != 'workflow_dispatch' || inputs.operation == 'production') && steps.production.outcome == 'skipped'
         run: node --import tsx src/automation/setup-failure.ts
       - name: In-job last-resort temporary cleanup
         if: always()

@@ -1489,8 +1489,8 @@ Return JSON:
 
 Storytelling rules:
 1. Use "continue" by default to evolve the current causal flow smoothly. Reuse the exact same node "id" (e.g. "user-client") across clauses whenever the same entity stays relevant so it persists without jumping.
-2. Use "switch" sparingly (at most 2 to 3 times in the entire video) ONLY when shifting to a distinct visual metaphor or final payoff (and include any shared anchor node "id" in "nodes" if it should stay on screen):
-   - Explaining JWT structure / claims / payload -> switch to "token-anatomy" with a "code-card" or "token" showing Header, Payload, Signature!
+2. Use "switch" sparingly (at most 1 to 2 times in the entire video, mainly for the final payoff) and ALWAYS include at least one shared anchor node "id" from the previous clause so the viewer keeps spatial continuity (never cut to an isolated code-card or isolated timer without its parent system context):
+   - Explaining JWT structure / claims / payload -> switch to "token-anatomy" with a "code-card" or "token" alongside the existing "client" or "server-cluster" anchor!
    - Explaining overload / bottleneck / scaling limit -> switch to "bottleneck-queue" with a "queue" + "database" + action "fail" or "queue-advance"!
    - Explaining signature verification / shared secret -> switch to "key-verify" with a "lock" + "server-cluster" + action "lock" / "succeed"!
    - Concluding tradeoff / comparison -> switch to "payoff-table" with kind "table" and 3-column rows comparing the approaches!
