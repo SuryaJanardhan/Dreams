@@ -30,6 +30,7 @@ export interface ApprovalDecisionDependencies {
     status: "completed" | "failed" | "rejected",
   ): Promise<string[]>;
   pause(reason: string): Promise<void>;
+  onApprovedConfirmed?(progress: Progress): Promise<void>;
   notify(progress: Progress): Promise<void>;
   now(): Date;
 }
@@ -90,6 +91,13 @@ export async function runApprovalDecision(
     };
   }
 
+  if (deps.onApprovedConfirmed) {
+    try {
+      await deps.onApprovedConfirmed(progress);
+    } catch {
+      // Confirmation email failure must not block approved publishing.
+    }
+  }
   const workspace = await deps.workspace(progress.jobId);
   let finishStatus: "completed" | "failed" = "failed";
   try {

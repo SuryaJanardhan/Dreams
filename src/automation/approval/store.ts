@@ -109,6 +109,15 @@ export class ApprovalStore {
     return `${this.config.SUPABASE_URL}/storage/v1/object/${encodeURIComponent(this.config.SUPABASE_BUCKET)}/${key.split("/").map(encodeURIComponent).join("/")}`;
   }
 
+  private buildReviewUrl(token: string) {
+    const pageBase = (
+      process.env.REVIEW_PAGE_URL ||
+      "https://suryajanardhan.github.io/Dreams/review.html"
+    ).replace(/#.*$/, "");
+    const api = `${this.config.SUPABASE_URL.replace(/\/+$/, "")}/functions/v1/review-approval`;
+    return `${pageBase}#token=${encodeURIComponent(token)}&api=${encodeURIComponent(api)}`;
+  }
+
   private rest(query = "") {
     return `${this.config.SUPABASE_URL}/rest/v1/approval_requests${query}`;
   }
@@ -207,7 +216,7 @@ export class ApprovalStore {
           previewKey,
           this.config.APPROVAL_TTL_HOURS * 3600,
         ),
-        reviewUrl: `${this.config.SUPABASE_URL}/functions/v1/review-approval#token=${encodeURIComponent(token)}`,
+        reviewUrl: this.buildReviewUrl(token),
       };
     } catch (error) {
       await Promise.allSettled([
@@ -288,7 +297,7 @@ export class ApprovalStore {
       await notify(candidate.payload.progress, {
         approval: summary,
         previewUrl: await this.signPreview(candidate.preview_key, remaining),
-        reviewUrl: `${this.config.SUPABASE_URL}/functions/v1/review-approval#token=${encodeURIComponent(token)}`,
+        reviewUrl: this.buildReviewUrl(token),
         reminder: true,
       });
       return true;

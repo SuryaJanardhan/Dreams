@@ -57,6 +57,25 @@ export function createNotifier(
         `<div style="font-family:Arial,sans-serif;color:#151515;max-width:620px"><h2>${escape(subject)}</h2><p>The generated video passed automated checks. Review it before any platform receives it.</p>${button("Watch video", request.previewUrl, "#2878d0")}<br/>${button("Approve publishing", `${request.reviewUrl}&intent=approve`, "#3f8f62")}${button("Reject", `${request.reviewUrl}&intent=reject`, "#cf4e46")}<p><strong>A final confirmation is required on the review page.</strong> This prevents email scanners from approving automatically.</p><p>Expires: ${escape(request.approval.expiresAt)}</p></div>`,
       );
     },
+    async approvalConfirmed(progress: Progress) {
+      const subject = `Dreams: Confirmed, will be posting — ${progress.task.idea.slice(0, 80)}`;
+      const text = [
+        `Confirmed, will be posting: ${progress.task.idea}`,
+        `Job: ${progress.jobId}`,
+        "Your approval was received. Publishing to YouTube, Instagram, and Facebook is starting now.",
+      ].join("\n\n");
+      const escape = (value: string) =>
+        value
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/\"/g, "&quot;");
+      await send(
+        subject,
+        text,
+        `<div style="font-family:Arial,sans-serif;color:#151515;max-width:620px"><h2>Confirmed, will be posting</h2><p><strong>${escape(progress.task.idea)}</strong></p><p>Your approval was received. Publishing to YouTube, Instagram, and Facebook is starting now.</p><p style="color:#666;font-size:13px">Job: ${escape(progress.jobId)}</p></div>`,
+      );
+    },
     async progress(progress: Progress) {
       const links = progress.publications
         .map(

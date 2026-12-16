@@ -91,6 +91,9 @@ function json(value: unknown, status = 200) {
       "Cache-Control": "no-store, max-age=0",
       "Referrer-Policy": "no-referrer",
       "X-Content-Type-Options": "nosniff",
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Accept",
     },
   });
 }
@@ -182,24 +185,30 @@ async function preview(form: FormData) {
   });
 }
 
-async function decide(form: FormData) {
+async function decide(form: FormData, wantsJson = false) {
   const token = String(form.get("token") ?? "");
   const action = String(form.get("action") ?? "");
   if (action !== "approve" && action !== "reject")
-    return page("Invalid decision", "<h1>Invalid decision</h1>", 400);
+    return wantsJson
+      ? json({ error: "Invalid decision" }, 400)
+      : page("Invalid decision", "<h1>Invalid decision</h1>", 400);
   const row = await findPending(token);
   if (!row)
-    return page(
-      "Decision already recorded",
-      "<h1>Decision already recorded</h1><p>This single-use link cannot be submitted twice.</p>",
-      409,
-    );
+    return wantsJson
+      ? json({ error: "Decision already recorded" }, 409)
+      : page(
+          "Decision already recorded",
+          "<h1>Decision already recorded</h1><p>This single-use link cannot be submitted twice.</p>",
+          409,
+        );
   if (new Date(row.expires_at).getTime() <= Date.now())
-    return page(
-      "Review expired",
-      "<h1>Review expired</h1><p>Nothing was published.</p>",
-      410,
-    );
+    return wantsJson
+      ? json({ error: "Review expired; nothing was published." }, 410)
+      : page(
+          "Review expired",
+          "<h1>Review expired</h1><p>Nothing was published.</p>",
+          410,
+        );
   const hash = await sha256(token);
   const status = action === "approve" ? "approved" : "rejected";
   const response = await fetch(
@@ -217,11 +226,13 @@ async function decide(form: FormData) {
   if (!response.ok) throw new Error("Decision persistence failed");
   const changed = (await response.json()) as Array<{ id: string }>;
   if (!changed.length)
-    return page(
-      "Decision already recorded",
-      "<h1>Decision already recorded</h1>",
-      409,
-    );
+    return wantsJson
+      ? json({ error: "Decision already recorded" }, 409)
+      : page(
+          "Decision already recorded",
+          "<h1>Decision already recorded</h1>",
+          409,
+        );
   let dispatchError = "";
   try {
     await dispatch(row.id);
@@ -236,16 +247,33 @@ async function decide(form: FormData) {
       },
     );
   }
+  const msg =
+    action === "approve"
+      ? `The publishing workflow ${dispatchError ? "is queued for the next scheduled recovery run" : "has started"}. You will receive a confirmation email and a result email with all verified links.`
+      : `No social upload will occur. Cleanup and Sheet updates ${dispatchError ? "will finish on the next scheduled recovery run" : "have been queued"}.`;
+  if (wantsJson) {
+    return json({ status, dispatchError: dispatchError || null, message: msg });
+  }
   return page(
     action === "approve" ? "Publishing approved" : "Video rejected",
     action === "approve"
-      ? `<h1>Approved</h1><p>The publishing workflow ${dispatchError ? "is queued for the next scheduled recovery run" : "has started"}. You will receive a result email with all verified links.</p>`
-      : `<h1>Rejected</h1><p>No social upload will occur. Cleanup and Sheet updates ${dispatchError ? "will finish on the next scheduled recovery run" : "have been queued"}.</p>`,
+      ? `<h1>Approved</h1><p>${msg}</p>`
+      : `<h1>Rejected</h1><p>${msg}</p>`,
   );
 }
 
 Deno.serve(async (request) => {
   try {
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, Accept",
+        },
+      });
+    }
     if (!supabaseUrl || !serviceKey)
       return page(
         "Unavailable",
@@ -266,9 +294,10 @@ Deno.serve(async (request) => {
     }
     if (request.method === "POST") {
       const form = await request.formData();
+      const wantsJson = (request.headers.get("accept") ?? "").includes("application/json");
       return String(form.get("action") ?? "") === "preview"
         ? await preview(form)
-        : await decide(form);
+        : await decide(form, wantsJson);
     }
     return new Response("Method not allowed", { status: 405 });
   } catch {

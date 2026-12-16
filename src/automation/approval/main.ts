@@ -85,6 +85,7 @@ export async function main() {
           return cleanup;
         },
         pause: (reason) => sheets.pause(redact(reason, secrets)),
+        onApprovedConfirmed: (progress) => notifier.approvalConfirmed(progress),
         notify: (progress) =>
           notifier.progress({
             ...progress,
