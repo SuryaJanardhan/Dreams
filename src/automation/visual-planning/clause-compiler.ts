@@ -161,8 +161,17 @@ export function compileStoryboardToVisualPlan(
     const incomingIds = new Set(entry.nodes.map((n) => normalizeId(n.id)));
 
     if (entry.mode === "switch" && activeIds.size > 0) {
-      // Preserve shared anchor nodes that appear in the incoming scene to avoid jarring hard cuts
-      const toRemove = [...activeIds].filter((id) => !incomingIds.has(id));
+      // Preserve shared anchor nodes (or retain one structural anchor unless switching to payoff-table)
+      // so the spatial world never resets into an abrupt slide-cut.
+      const hasSharedAnchor = [...activeIds].some((id) => incomingIds.has(id));
+      let anchorToKeep: string | undefined;
+      if (!hasSharedAnchor && entry.archetype !== "payoff-table") {
+        const preferredKinds = new Set(["client", "server-cluster", "service", "database"]);
+        anchorToKeep =
+          [...activeIds].find((id) => preferredKinds.has(worldMap.get(id)?.kind ?? "")) ??
+          [...activeIds][0];
+      }
+      const toRemove = [...activeIds].filter((id) => !incomingIds.has(id) && id !== anchorToKeep);
       if (toRemove.length > 0) {
         timeline.push({
           id: `sw-clear-${++actionSeq}`,

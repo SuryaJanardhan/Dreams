@@ -277,7 +277,7 @@ async function setupReelPage(
     .replace("__MONO_REG__", monoReg.toString("base64"))
     .replace("__MONO_BOLD__", monoBold.toString("base64"));
 
-  const watermark = escapeHtml(process.env.HANDLE_WATERMARK || "@dreams.tech");
+  const watermark = escapeHtml(process.env.HANDLE_WATERMARK || "@thesuryaexe");
   const showCaptions = process.env.SHOW_CAPTIONS !== "false";
 
   await page.setContent(

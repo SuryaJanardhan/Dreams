@@ -221,7 +221,8 @@ test("review request stores only a token hash before emailing safe GET links", a
   );
   links = { reviewUrl: request.reviewUrl, previewUrl: request.previewUrl };
   assert.equal(request.approval.status, "pending");
-  assert.ok(links?.reviewUrl.includes("/functions/v1/review-approval#token="));
+  assert.ok(links?.reviewUrl.includes("/review.html#token="));
+  assert.ok(links?.reviewUrl.includes("api="));
   assert.equal(
     links?.previewUrl,
     "https://project.supabase.co/storage/v1/object/sign/videos/reviews/signed",
