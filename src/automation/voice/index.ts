@@ -36,18 +36,13 @@ export function createVoice(config: Config, signal: () => AbortSignal) {
   return (plan: ContentPlan, workspace: Workspace): Promise<Narration> =>
     twice(async () => {
       const path = workspace.file("narration.wav");
-      try {
-        const info = await synthesizeGeminiFlashAudio(
-          plan.narration,
-          path,
-          signal(),
-        );
-        validateNarrationDuration(info.duration);
-        return { path, ...info, source: "production-voice" as const };
-      } catch {
-        const neural = createNeuralVoice(signal, { voice: "en-IN-PrabhatNeural" });
-        return await neural(plan, workspace);
-      }
+      const info = await synthesizeGeminiFlashAudio(
+        plan.narration,
+        path,
+        signal(),
+      );
+      validateNarrationDuration(info.duration);
+      return { path, ...info, source: "production-voice" as const };
       /* Preserved Voicebox flow (commented out per request in favor of edge-tts + Gemini Flash fallback):
       if (process.env.USE_NEURAL_TTS === "true") {
         const neural = createNeuralVoice(signal);
