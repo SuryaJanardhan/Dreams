@@ -15,6 +15,7 @@ on:
 
 jobs:
   automate:
+    if: false # Disabled legacy workflow; replaced by reel-automation.yml
     runs-on: ubuntu-latest
 
     steps:

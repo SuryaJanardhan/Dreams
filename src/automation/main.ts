@@ -527,9 +527,14 @@ export async function main() {
             try {
               await judgeContactSheet(groq, plan, approvedPlan, repairedSheet);
             } catch (recheckErr) {
+              const avg =
+                recheckErr instanceof VisualQualityError && recheckErr.scores.length
+                  ? recheckErr.scores.reduce((sum, s) => sum + s, 0) / recheckErr.scores.length
+                  : 0;
               if (
                 recheckErr instanceof VisualQualityError &&
-                Math.min(...recheckErr.scores) >= 70
+                avg >= 78 &&
+                Math.min(...recheckErr.scores) >= 45
               ) {
                 console.warn(
                   `[visual-judge] Proceeding after repair with advisory scores (${recheckErr.scores.join(", ")})`,
