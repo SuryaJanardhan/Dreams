@@ -192,7 +192,7 @@ export function createVisualQuality(
         "-i",
         video.path,
         "-vf",
-        `fps=1/${interval},scale=270:480`,
+        `fps=1/${interval},scale=360:640`,
         "-frames:v",
         "8",
         resolve(frames, "%02d.jpg"),
@@ -208,13 +208,13 @@ export function createVisualQuality(
     );
     const contactSheet = workspace.file("quality-contact-sheet.jpg");
     await sharp({
-      create: { width: 1080, height: 960, channels: 3, background: "white" },
+      create: { width: 1440, height: 1280, channels: 3, background: "white" },
     })
       .composite(
         inputs.map((input, index) => ({
           input,
-          left: (index % 4) * 270,
-          top: Math.floor(index / 4) * 480,
+          left: (index % 4) * 360,
+          top: Math.floor(index / 4) * 640,
         })),
       )
       .jpeg({ quality: 88 })
