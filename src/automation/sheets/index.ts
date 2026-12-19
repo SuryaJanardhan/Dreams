@@ -467,7 +467,35 @@ export class Sheets {
     if (control.paused)
       throw new Error(`Pipeline is PAUSED: ${control.reason}`);
   }
-  async intake() {
+  async existingIdeas(): Promise<string[]> {
+    const rows = await this.read(this.config.SHEET_TAB, "A2:AZ");
+    const idx = this.fields["idea"];
+    if (idx === undefined) return [];
+    return rows.map((r) => (r[idx] ?? "").trim()).filter(Boolean);
+  }
+  async appendTaskRow(task: {
+    idea: string;
+    description: string;
+    audience: string;
+    type: string;
+    sourceUrls: string[];
+  }): Promise<number> {
+    const rows = await this.read(this.config.SHEET_TAB, "A2:AZ");
+    const nextRow = rows.length + 2;
+    await this.values(nextRow, {
+      id: randomUUID(),
+      idea: task.idea,
+      description: task.description,
+      type: task.type,
+      audience: task.audience,
+      sourceUrls: task.sourceUrls.join("\n"),
+      status: "Not Posted",
+      remarks: "Auto-seeded from live GitHub/HN trending tech validation",
+    });
+    return nextRow;
+  }
+  async intake(preferredRow?: number) {
+    const targetRow = preferredRow ?? (Number(process.env.TARGET_SHEET_ROW) || undefined);
     const control = await this.control();
     if (control.paused)
       return {
@@ -526,6 +554,24 @@ export class Sheets {
         progress.task.row = offset + 2;
         return { kind: "interrupted" as const, progress };
       }
+    if (targetRow && targetRow >= 2) {
+      const targetOffset = targetRow - 2;
+      const targetData = rows[targetOffset];
+      if (targetData) {
+        try {
+          const preferred = taskFromRow(targetData, targetRow, this.fields);
+          if (preferred) {
+            await this.values(preferred.row, { id: preferred.id });
+            return { kind: "task" as const, task: preferred };
+          }
+        } catch (error) {
+          await this.values(targetRow, {
+            status: "Invalid",
+            remarks: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+    }
     for (const [offset, row] of rows.entries()) {
       let selected: Task | null = null;
       try {
