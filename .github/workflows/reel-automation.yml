@@ -17,6 +17,14 @@ on:
           - social_inventory
           - facebook_rebrand_hide
           - youtube_rebrand_unlist
+      topic_mode:
+        description: "Topic source for production"
+        required: false
+        default: sheet
+        type: choice
+        options:
+          - sheet
+          - trending
   repository_dispatch:
     types: [approval-decision]
 permissions:
@@ -147,9 +155,15 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 14
+      - name: Seed afternoon trending topic
+        if: github.event_name != 'repository_dispatch' && steps.approval.outputs.handled != 'true' && (github.event.schedule == '0 9 * * *' || (github.event_name == 'workflow_dispatch' && inputs.operation == 'production' && inputs.topic_mode == 'trending'))
+        id: trending
+        run: npm run trending:seed
       - name: Check Sheet control and eligibility before expensive setup
         if: github.event_name != 'repository_dispatch' && steps.approval.outputs.handled != 'true' && (github.event_name != 'workflow_dispatch' || inputs.operation == 'production')
         id: gate
+        env:
+          TARGET_SHEET_ROW: ${{ steps.trending.outputs.row || '' }}
         run: node --import tsx src/automation/gate.ts
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.ready == 'true'
@@ -182,6 +196,8 @@ jobs:
       - name: Run one automated task
         if: steps.gate.outputs.ready == 'true'
         id: production
+        env:
+          TARGET_SHEET_ROW: ${{ steps.trending.outputs.row || '' }}
         run: npm run automation
       - name: Upload generated primitive reviews
         if: always() && steps.gate.outputs.ready == 'true'
