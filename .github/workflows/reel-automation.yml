@@ -1,8 +1,8 @@
 name: Dreams Automated Reels
 on:
   schedule:
-    # 7:30 AM / 7:30 PM IST (02:00 / 14:00 UTC) so ~20m runs + cron delay finish near 8:00 AM / 8:00 PM IST.
-    - cron: "0 2,14 * * *"
+    # 7:30 AM, 2:30 PM, 8:30 PM IST (02:00, 09:00, 15:00 UTC) so ~20m runs finish near 8:00 AM, 3:00 PM, and 9:00 PM IST.
+    - cron: "0 2,9,15 * * *"
   workflow_dispatch:
     inputs:
       operation:
