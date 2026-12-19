@@ -130,7 +130,7 @@ export async function synthesizeGeminiFlashAudio(
       "-y",
       ...inputArgs,
       "-af",
-      "silenceremove=start_periods=1:start_duration=0.01:start_threshold=-52dB,loudnorm=I=-16:TP=-1.5:LRA=11",
+      "atempo=0.99,silenceremove=start_periods=1:start_duration=0.01:start_threshold=-52dB,loudnorm=I=-16:TP=-1.5:LRA=11",
       "-ar",
       "24000",
       outputPath,
