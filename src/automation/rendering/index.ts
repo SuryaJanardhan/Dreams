@@ -64,9 +64,9 @@ const css = `
 #captions{position:absolute;left:50px;top:1540px;width:980px;min-height:140px;max-height:260px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 16px;padding:8px;font-size:50px;line-height:1.24;font-weight:800;text-align:center;color:#1e293b;overflow:hidden}
 #captions span{display:inline-block;padding:2px 8px;border-radius:8px;transition:transform 0.08s,color 0.08s;color:#334155}
 #captions span.active{color:#111827;background:#fed034;border-radius:10px;box-shadow:0 4px 16px rgba(254,208,52,0.75);font-weight:900;transform:translateY(-2px) scale(1.1)}
-#hook-banner{position:absolute;left:48px;right:48px;top:92px;background:rgba(15,23,42,0.94);color:#f8fafc;border:3.5px solid #fed034;border-radius:18px;padding:14px 22px;display:flex;align-items:center;gap:16px;box-shadow:0 14px 34px rgba(0,0,0,0.34);z-index:95;pointer-events:none;transform-origin:center}
-#hook-banner .hook-badge{background:#fed034;color:#111827;font-size:15px;font-weight:900;letter-spacing:1.2px;padding:6px 12px;border-radius:8px;text-transform:uppercase;shrink:0;white-space:nowrap}
-#hook-banner .hook-headline{font-size:24px;line-height:1.2;font-weight:800;color:#ffffff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hook-banner{position:absolute;left:44px;right:44px;top:78px;background:rgba(15,23,42,0.94);color:#f8fafc;border:3.5px solid #fed034;border-radius:18px;padding:16px 24px;display:flex;align-items:center;gap:16px;box-shadow:0 14px 34px rgba(0,0,0,0.34);z-index:95;pointer-events:none;transform-origin:center}
+#hook-banner .hook-badge{background:#fed034;color:#111827;font-size:16px;font-weight:900;letter-spacing:1.2px;padding:7px 14px;border-radius:8px;text-transform:uppercase;flex-shrink:0;white-space:nowrap}
+#hook-banner .hook-headline{font-size:30px;line-height:1.18;font-weight:800;color:#ffffff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 body[data-theme="split-comparison"]{background-image:radial-gradient(rgba(15,23,42,0.16) 1.5px, transparent 1.5px),linear-gradient(90deg, rgba(40,120,208,0.06) 0 50%, rgba(231,197,54,0.08) 50% 100%);background-size:28px 28px, 100% 100%}
 body[data-theme="terminal-dark"]{background-color:#0b1120;background-image:radial-gradient(rgba(148,163,184,0.18) 1.5px, transparent 1.5px);background-size:28px 28px;color:#e2e8f0}
 body[data-theme="terminal-dark"] .badge-pill{background:#38bdf8;color:#0f172a}
@@ -178,18 +178,11 @@ async function setFrame(
       }
       const hookBanner = document.getElementById("hook-banner");
       if (hookBanner) {
-        if (time <= 1.85) {
-          const enter = Math.min(1, 0.88 + (time / 0.18) * 0.12);
-          const exit = time > 1.45 ? Math.max(0, 1 - (time - 1.45) / 0.4) : 1;
-          const opacity = enter * exit;
-          const scale = 0.94 + 0.06 * enter + Math.sin(time * 4.5) * 0.012;
-          const slideY = (1 - exit) * -32;
-          hookBanner.style.opacity = String(opacity);
-          hookBanner.style.transform = `translateY(${slideY}px) scale(${scale})`;
-          hookBanner.style.display = "flex";
-        } else {
-          hookBanner.style.display = "none";
-        }
+        const enter = Math.min(1, 0.85 + (time / 0.22) * 0.15);
+        const scale = time < 0.25 ? 0.96 + 0.04 * enter : 1;
+        hookBanner.style.opacity = String(enter);
+        hookBanner.style.transform = `scale(${scale})`;
+        hookBanner.style.display = "flex";
       }
       const camera = document.getElementById("camera");
       if (!camera) throw new Error("Missing camera root");
