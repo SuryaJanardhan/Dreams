@@ -1,0 +1,51 @@
+Idea	Description	Status
+The transaction committed but the event never arrived	Trace the database-to-broker crash window and close it with a transactional outbox.	Not Posted
+A payment timed out but still charged the customer	Use an idempotency key and stored response to prevent a second charge.	Not Posted
+Two workers grabbed the same job after a lease expired	Use fencing tokens to reject writes from the stalled worker after takeover.	Not Posted
+Why acknowledging a queue message too early loses work	Compare acknowledgement before and after durable side effects and handle redelivery.	Not Posted
+The retry storm that turned one slow dependency into an outage	Trace retry multiplication and compare retry budgets with jittered backoff.	Not Posted
+Why a dead-letter queue can replay the same bug	Classify poison messages and replay after a fix without repeating side effects.	Not Posted
+One Kafka partition fell behind while the others stayed idle	Explain hot keys and the ordering trade-off when repartitioning.	Not Posted
+The webhook arrived twice and out of order	Use payment updates to demonstrate deduplication and version checks.	Not Posted
+Why an inventory reservation needs an expiration policy	Walk through the race between reservation expiry and checkout confirmation.	Not Posted
+A background job succeeded after the customer hit cancel	Use an explicit state machine to handle cancellation racing a side effect.	Not Posted
+The cache expired and the database traffic spiked	Show how request coalescing and TTL jitter reduce cache stampedes.	Not Posted
+Why a cache invalidation can resurrect stale data	Trace a concurrent read and write and explain when versioned cache entries help.	Not Posted
+The API returned stale data right after a successful write	Compare primary reads with session-level consistency under replica lag.	Not Posted
+Why a read replica failed to speed up a report	Distinguish capacity from query cost and explain replication conflicts.	Not Posted
+How a database index makes writes slower	Follow index page updates during an insert and weigh read savings against write amplification.	Not Posted
+Why an index on two columns only helps some queries	Compare equality and range predicates on a composite B-tree.	Not Posted
+How offset pagination skips rows during concurrent inserts	Show shifting result windows and build a stable cursor with a tie-breaker.	Not Posted
+The query plan changed overnight without a code deploy	Show how changing data distribution and stale statistics alter estimates.	Not Posted
+Why one database transaction can block a migration	Trace lock acquisition and show how queued DDL can block healthy traffic.	Not Posted
+How to rename a database column with two app versions live	Demonstrate expand-and-contract, backfill and rollback boundaries.	Not Posted
+Why an ORM can hide hundreds of database round trips	Follow an N+1 query through a list endpoint and compare batching with eager loading.	Not Posted
+Why a longer database timeout can make an outage worse	Show pool exhaustion and distinguish query timeouts from acquisition timeouts.	Not Posted
+How serverless scaling can exhaust database connections	Show how per-instance pools multiply and when a proxy or concurrency cap helps.	Not Posted
+The dashboard says healthy while customers see timeouts	Segment tail latency by route and dependency to expose failures hidden in averages.	Not Posted
+Why p99 latency jumps when one request fans out to many services	Show how waiting for the slowest dependency changes the overall distribution.	Not Posted
+How to tell saturation from high CPU usage	Compare queue depth, wait time and throughput as demand rises.	Not Posted
+Why trace sampling can hide the failures you need to debug	Compare head and tail sampling for rare failures under a telemetry budget.	Not Posted
+How one high-cardinality label can overwhelm metrics storage	Use a customer ID label to show series growth and move details into traces or logs.	Not Posted
+What a slow client does to a streaming backend	Trace buffering and backpressure through the application and reverse proxy.	Not Posted
+Why Server-Sent Events arrive in bursts behind a proxy	Explain proxy buffering, flush boundaries and heartbeat behavior.	Not Posted
+What happens to WebSockets during a rolling deploy	Trace draining, reconnect jitter and resuming missed events.	Not Posted
+When a rate limiter punishes every tenant for one noisy tenant	Compare global and per-tenant budgets for shared capacity.	Not Posted
+How clock skew breaks API request deadlines	Compare wall-clock timestamps with monotonic elapsed time and remaining timeout budgets.	Not Posted
+Why a service logged success after its caller returned a timeout	Trace cancellation propagation and where downstream work can keep running.	Not Posted
+How HTTP 429 and 503 should change client retries	Distinguish throttling from temporary unavailability and explain Retry-After.	Not Posted
+Why an ETag can prevent lost updates in an admin UI	Show two editors racing and use conditional writes to reject stale changes.	Not Posted
+What breaks when JSON fields change from missing to null	Use partial updates to explain omitted versus explicit null.	Not Posted
+How a schema change breaks consumers after a safe-looking deploy	Show why adding an enum value can break readers and where compatibility checks help.	Not Posted
+Why a feature flag can make rollback harder	Trace a flag that changes stored data and makes mixed states persist.	Not Posted
+How to roll back an application after writing a new data format	Use versioned records and compatible readers to preserve rollback options.	Not Posted
+Why a passing staging test misses production-scale failures	Use skewed tenant data and realistic traffic mix to design a load test.	Not Posted
+How shadow traffic can accidentally send real emails	Trace duplicate side effects and isolate destinations for safe replay.	Not Posted
+Why a Kubernetes readiness probe can create a traffic cascade	Show how removing replicas on transient dependency errors shifts load.	Not Posted
+Why autoscaling can arrive too late for a short traffic spike	Compare metric lag, startup time and queue-based scaling signals.	Not Posted
+Why a successful backup tells you little about recovery time	Walk through restore drills, log replay, recovery point and recovery time.	Not Posted
+How object storage events can index the wrong document version	Use object version IDs to guard against duplicate and stale notifications.	Not Posted
+How to pause a data backfill without starting over	Design bounded chunks and checkpoints that survive retries and concurrent updates.	Not Posted
+Why deleting a user is a workflow across multiple systems	Trace tombstones through search, analytics and caches and track completion.	Not Posted
+How a message schema registry helps during mixed-version deploys	Show compatibility direction through producer-first and consumer-first deployments.	Not Posted
+Why a batch job should use a cursor instead of a giant transaction	Compare lock duration, recovery cost and progress across bounded chunks.	Not Posted

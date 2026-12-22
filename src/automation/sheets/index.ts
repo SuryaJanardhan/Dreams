@@ -479,6 +479,7 @@ export class Sheets {
     audience: string;
     type: string;
     sourceUrls: string[];
+    remarks?: string;
   }): Promise<number> {
     const rows = await this.read(this.config.SHEET_TAB, "A2:AZ");
     const nextRow = rows.length + 2;
@@ -490,7 +491,7 @@ export class Sheets {
       audience: task.audience,
       sourceUrls: task.sourceUrls.join("\n"),
       status: "Not Posted",
-      remarks: "Auto-seeded from live GitHub/HN trending tech validation",
+      remarks: task.remarks ?? "Auto-seeded from live GitHub/HN trending tech validation",
     });
     return nextRow;
   }
