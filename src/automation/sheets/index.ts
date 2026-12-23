@@ -479,20 +479,24 @@ export class Sheets {
     audience: string;
     type: string;
     sourceUrls: string[];
-    remarks?: string;
   }): Promise<number> {
     const rows = await this.read(this.config.SHEET_TAB, "A2:AZ");
     const nextRow = rows.length + 2;
-    await this.values(nextRow, {
+    const rowValues: Record<string, string> = {
       id: randomUUID(),
       idea: task.idea,
       description: task.description,
-      type: task.type,
-      audience: task.audience,
-      sourceUrls: task.sourceUrls.join("\n"),
       status: "Not Posted",
-      remarks: task.remarks ?? "Auto-seeded from live GitHub/HN trending tech validation",
-    });
+    };
+    if (this.fields["type"] !== undefined) rowValues.type = task.type;
+    if (this.fields["audience"] !== undefined) rowValues.audience = task.audience;
+    if (this.fields["sourceUrls"] !== undefined) {
+      rowValues.sourceUrls = task.sourceUrls.join("\n");
+    }
+    if (this.fields["remarks"] !== undefined) {
+      rowValues.remarks = "Auto-seeded from live GitHub/HN trending tech validation";
+    }
+    await this.values(nextRow, rowValues);
     return nextRow;
   }
   async intake(preferredRow?: number) {
