@@ -35,7 +35,6 @@ export async function gate() {
         audience: "Backend and software engineers",
         type: "",
         sourceUrls: [],
-        remarks: "Queued from the bundled fallback topics",
       });
       console.log(`Queued fallback topic at Sheet row ${row}: ${idea}`);
       intake = await sheets.intake(row);
