@@ -1,0 +1,507 @@
+{
+  "version": 2,
+  "world": [
+    {
+      "id": "user-client",
+      "kind": "client",
+      "label": "User",
+      "semantic": "structure",
+      "box": {
+        "x": 60,
+        "y": 130,
+        "width": 350,
+        "height": 220
+      },
+      "detail": "Starting the app"
+    },
+    {
+      "id": "auth-options",
+      "kind": "decision",
+      "label": "Auth Method",
+      "semantic": "structure",
+      "box": {
+        "x": 470,
+        "y": 130,
+        "width": 350,
+        "height": 220
+      },
+      "detail": "Sessions or JWT?"
+    },
+    {
+      "id": "auth-badge",
+      "kind": "badge",
+      "label": "Login Status",
+      "semantic": "success",
+      "box": {
+        "x": 240,
+        "y": 470,
+        "width": 400,
+        "height": 220
+      },
+      "detail": "Authenticated"
+    },
+    {
+      "id": "session-node",
+      "kind": "server",
+      "label": "Sessions",
+      "semantic": "structure",
+      "box": {
+        "x": 60,
+        "y": 690,
+        "width": 350,
+        "height": 200
+      },
+      "detail": "Server-held state"
+    },
+    {
+      "id": "jwt-node",
+      "kind": "token",
+      "label": "JWTs",
+      "semantic": "structure",
+      "box": {
+        "x": 470,
+        "y": 690,
+        "width": 350,
+        "height": 200
+      },
+      "detail": "Client-held state"
+    },
+    {
+      "id": "ecommerce-app",
+      "kind": "service",
+      "label": "E-Commerce Platform",
+      "semantic": "structure",
+      "box": {
+        "x": 60,
+        "y": 160,
+        "width": 350,
+        "height": 220
+      },
+      "detail": "Scaling up..."
+    },
+    {
+      "id": "app-server",
+      "kind": "server",
+      "label": "App Server",
+      "semantic": "active",
+      "box": {
+        "x": 470,
+        "y": 160,
+        "width": 350,
+        "height": 220
+      },
+      "detail": "Handling request"
+    },
+    {
+      "id": "redis-cache",
+      "kind": "cache",
+      "label": "Redis Store",
+      "semantic": "structure",
+      "box": {
+        "x": 240,
+        "y": 470,
+        "width": 400,
+        "height": 220
+      },
+      "detail": "Central session DB"
+    },
+    {
+      "id": "request-queue",
+      "kind": "queue",
+      "label": "Request Queue",
+      "semantic": "warning",
+      "box": {
+        "x": 90,
+        "y": 160,
+        "width": 700,
+        "height": 250
+      },
+      "detail": "Massive backlog"
+    },
+    {
+      "id": "jwt-token",
+      "kind": "token",
+      "label": "JWT Object",
+      "semantic": "structure",
+      "box": {
+        "x": 90,
+        "y": 160,
+        "width": 700,
+        "height": 340
+      },
+      "detail": "Self-contained data"
+    },
+    {
+      "id": "token-anatomy",
+      "kind": "code-card",
+      "label": "JWT Structure",
+      "semantic": "structure",
+      "box": {
+        "x": 240,
+        "y": 560,
+        "width": 400,
+        "height": 210
+      },
+      "detail": "Header: HS256\nPayload: uid 123\nSignature: verified"
+    },
+    {
+      "id": "server-cluster",
+      "kind": "server-cluster",
+      "label": "Global Cluster",
+      "semantic": "success",
+      "box": {
+        "x": 240,
+        "y": 540,
+        "width": 400,
+        "height": 210
+      },
+      "detail": "Instant verification"
+    },
+    {
+      "id": "stolen-token",
+      "kind": "token",
+      "label": "Stolen JWT",
+      "semantic": "warning",
+      "box": {
+        "x": 60,
+        "y": 740,
+        "width": 350,
+        "height": 200
+      },
+      "detail": "Still active..."
+    },
+    {
+      "id": "comparison-table",
+      "kind": "table",
+      "label": "The Trade-off",
+      "semantic": "structure",
+      "box": {
+        "x": 70,
+        "y": 220,
+        "width": 750,
+        "height": 455
+      },
+      "detail": "Choose wisely",
+      "rows": [
+        [
+          "Feature",
+          "Sessions",
+          "JWT"
+        ],
+        [
+          "State",
+          "Server-side",
+          "Client-side"
+        ],
+        [
+          "Scaling",
+          "Difficult",
+          "Seamless"
+        ],
+        [
+          "Control",
+          "Instant",
+          "Delayed"
+        ]
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "id": "rev-1",
+      "beatId": "beat-1",
+      "action": "reveal",
+      "objectIds": [
+        "user-client",
+        "auth-options"
+      ],
+      "anchor": "When building an app, you often",
+      "motion": "soft-enter"
+    },
+    {
+      "id": "rev-2",
+      "beatId": "beat-1",
+      "action": "reveal",
+      "objectIds": [
+        "auth-badge"
+      ],
+      "anchor": "Both aim to prove a",
+      "motion": "soft-enter"
+    },
+    {
+      "id": "xfer-3",
+      "beatId": "beat-1",
+      "action": "transfer",
+      "objectIds": [
+        "user-client",
+        "auth-badge"
+      ],
+      "anchor": "Both aim to prove a",
+      "motion": "travel-path"
+    },
+    {
+      "id": "rev-4",
+      "beatId": "beat-1",
+      "action": "reveal",
+      "objectIds": [
+        "session-node",
+        "jwt-node"
+      ],
+      "anchor": "but they handle state differently.",
+      "motion": "soft-enter"
+    },
+    {
+      "id": "evict-5",
+      "beatId": "beat-2",
+      "action": "remove",
+      "objectIds": [
+        "user-client"
+      ],
+      "anchor": "Imagine a growing e-commerce platform. With",
+      "motion": "soft-exit"
+    },
+    {
+      "id": "rev-6",
+      "beatId": "beat-2",
+      "action": "reveal",
+      "objectIds": [
+        "ecommerce-app"
+      ],
+      "anchor": "Imagine a growing e-commerce platform.",
+      "motion": "soft-enter"
+    },
+    {
+      "id": "xfer-7",
+      "beatId": "beat-2",
+      "action": "transfer",
+      "objectIds": [
+        "auth-options",
+        "auth-badge"
+      ],
+      "anchor": "Imagine a growing e-commerce platform.",
+      "motion": "travel-path"
+    },
+    {
+      "id": "evict-8",
+      "beatId": "beat-2",
+      "action": "remove",
+      "objectIds": [
+        "auth-options"
+      ],
+      "anchor": "With server-side sessions, the server",
+      "motion": "soft-exit"
+    },
+    {
+      "id": "evict-9",
+      "beatId": "beat-2",
+      "action": "remove",
+      "objectIds": [
+        "auth-badge"
+      ],
+      "anchor": "With server-side sessions, the server",
+      "motion": "soft-exit"
+    },
+    {
+      "id": "rev-10",
+      "beatId": "beat-2",
+      "action": "reveal",
+      "objectIds": [
+        "app-server",
+        "redis-cache"
+      ],
+      "anchor": "With server-side sessions, the server",
+      "motion": "soft-enter"
+    },
+    {
+      "id": "xfer-11",
+      "beatId": "beat-2",
+      "action": "transfer",
+      "objectIds": [
+        "app-server",
+        "redis-cache"
+      ],
+      "anchor": "With server-side sessions, the server",
+      "motion": "travel-path"
+    },
+    {
+      "id": "act-12",
+      "beatId": "beat-3",
+      "action": "lock",
+      "objectIds": [
+        "redis-cache"
+      ],
+      "anchor": "If a user needs to be",
+      "motion": "internal-action"
+    },
+    {
+      "id": "sw-clear-13",
+      "beatId": "beat-3",
+      "action": "remove",
+      "objectIds": [
+        "session-node",
+        "jwt-node",
+        "ecommerce-app",
+        "app-server"
+      ],
+      "anchor": "However, as traffic grows, every",
+      "motion": "soft-exit"
+    },
+    {
+      "id": "rev-14",
+      "beatId": "beat-3",
+      "action": "reveal",
+      "objectIds": [
+        "request-queue"
+      ],
+      "anchor": "However, as traffic grows, every",
+      "motion": "soft-enter"
+    },
+    {
+      "id": "act-15",
+      "beatId": "beat-3",
+      "action": "fail",
+      "objectIds": [
+        "request-queue"
+      ],
+      "anchor": "However, as traffic grows, every",
+      "motion": "state-change"
+    },
+    {
+      "id": "sw-clear-16",
+      "beatId": "beat-4",
+      "action": "remove",
+      "objectIds": [
+        "redis-cache",
+        "request-queue"
+      ],
+      "anchor": "With JSON Web Tokens, the user",
+      "motion": "soft-exit"
+    },
+    {
+      "id": "rev-17",
+      "beatId": "beat-4",
+      "action": "reveal",
+      "objectIds": [
+        "jwt-token",
+        "token-anatomy"
+      ],
+      "anchor": "With JSON Web Tokens, the",
+      "motion": "soft-enter"
+    },
+    {
+      "id": "evict-18",
+      "beatId": "beat-4",
+      "action": "remove",
+      "objectIds": [
+        "token-anatomy"
+      ],
+      "anchor": "This makes horizontal scaling easy",
+      "motion": "soft-exit"
+    },
+    {
+      "id": "rev-19",
+      "beatId": "beat-4",
+      "action": "reveal",
+      "objectIds": [
+        "server-cluster"
+      ],
+      "anchor": "This makes horizontal scaling easy",
+      "motion": "soft-enter"
+    },
+    {
+      "id": "act-20",
+      "beatId": "beat-4",
+      "action": "succeed",
+      "objectIds": [
+        "server-cluster"
+      ],
+      "anchor": "This makes horizontal scaling easy",
+      "motion": "state-change"
+    },
+    {
+      "id": "auto-clear-rev-21",
+      "beatId": "beat-5",
+      "action": "remove",
+      "objectIds": [
+        "server-cluster"
+      ],
+      "anchor": "But, revoking a stolen token is",
+      "motion": "soft-exit"
+    },
+    {
+      "id": "rev-21",
+      "beatId": "beat-5",
+      "action": "reveal",
+      "objectIds": [
+        "stolen-token"
+      ],
+      "anchor": "But, revoking a stolen token is",
+      "motion": "soft-enter"
+    },
+    {
+      "id": "act-22",
+      "beatId": "beat-5",
+      "action": "expire",
+      "objectIds": [
+        "stolen-token"
+      ],
+      "anchor": "But, revoking a stolen token",
+      "motion": "state-change"
+    },
+    {
+      "id": "auto-clear-sw-clear-23",
+      "beatId": "beat-5",
+      "action": "remove",
+      "objectIds": [
+        "stolen-token"
+      ],
+      "anchor": "Choose sessions for control, or",
+      "motion": "soft-exit"
+    },
+    {
+      "id": "auto-reveal-server-cluster-sw-clear-23",
+      "beatId": "beat-5",
+      "action": "reveal",
+      "objectIds": [
+        "server-cluster"
+      ],
+      "anchor": "Choose sessions for control, or",
+      "motion": "soft-enter"
+    },
+    {
+      "id": "sw-clear-23",
+      "beatId": "beat-5",
+      "action": "remove",
+      "objectIds": [
+        "jwt-token",
+        "server-cluster"
+      ],
+      "anchor": "Choose sessions for control, or",
+      "motion": "soft-exit"
+    },
+    {
+      "id": "rev-24",
+      "beatId": "beat-5",
+      "action": "reveal",
+      "objectIds": [
+        "comparison-table"
+      ],
+      "anchor": "Choose sessions for control, or",
+      "motion": "soft-enter"
+    }
+  ],
+  "camera": [
+    {
+      "id": "cam-wide-end",
+      "beatId": "beat-5",
+      "action": "return-wide",
+      "objectIds": [
+        "jwt-token"
+      ],
+      "anchor": "But, revoking a stolen token",
+      "zoom": 1
+    }
+  ],
+  "assetIntents": [],
+  "proposedPrimitives": []
+}

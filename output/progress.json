@@ -1,5 +1,5 @@
 {
-  "jobId": "32bf6c03-c1ca-4bce-8ea9-262f55f2dde3",
+  "jobId": "bdad0977-aef4-4f0a-9fd5-430a7470f506",
   "task": {
     "id": "local-fixture-task",
     "row": 2,
@@ -10,34 +10,53 @@
     "audience": "Backend engineers and interview candidates",
     "sourceUrls": []
   },
-  "status": "Processing",
-  "stage": "content",
-  "lastCompleted": "research",
-  "startedAt": "2026-11-22T09:07:14.042Z",
-  "updatedAt": "2026-11-22T09:08:21.678Z",
+  "status": "AwaitingApproval",
+  "stage": "approval",
+  "lastCompleted": "approval",
+  "startedAt": "2026-12-07T14:29:33.665Z",
+  "updatedAt": "2026-12-07T14:42:07.919Z",
   "publications": [
     {
       "platform": "youtube",
       "state": "NotAttempted",
-      "detail": "Publishing has not started"
+      "detail": "Secure review approval is required before publishing"
     },
     {
       "platform": "instagram",
       "state": "NotAttempted",
-      "detail": "Publishing has not started"
+      "detail": "Secure review approval is required before publishing"
     },
     {
       "platform": "facebook",
       "state": "NotAttempted",
-      "detail": "Publishing has not started"
+      "detail": "Secure review approval is required before publishing"
     }
   ],
-  "remarks": "",
-  "cleanup": [],
-  "grades": {},
+  "remarks": "Local fixture run: voice and visual review bypassed for local testing. Not approved for production publication.",
+  "cleanup": [
+    "No social publication staging created before approval",
+    "Generated job media, frames, and animation code removed"
+  ],
+  "grades": {
+    "content": 95,
+    "rendering": 96
+  },
   "metrics": {
-    "orchestrator.peakRssMb": 517,
-    "research.seconds": 67.62
+    "orchestrator.peakRssMb": 272,
+    "research.seconds": 24.76,
+    "content.seconds": 188.56,
+    "visual-planning.seconds": 285.33,
+    "assets.seconds": 0,
+    "voice.seconds": 17.4,
+    "captions.seconds": 19.65,
+    "rendering.seconds": 218.46,
+    "quality.seconds": 0.01,
+    "sampledStates": 12,
+    "changingScenes": 11,
+    "integratedLufs": -16.41,
+    "truePeakDb": -2.68,
+    "loudnessRange": 2,
+    "approval.seconds": 0
   },
   "journal": {
     "staging": null,
@@ -50,5 +69,18 @@
     "visualReview": "bypassed-fixture-mode",
     "productionReady": false
   },
-  "sources": []
+  "sources": [],
+  "primitiveReviews": [],
+  "approval": {
+    "id": "local-fixture-approval",
+    "status": "pending",
+    "previewKey": "/home/surya/Desktop/Dreams/.automation-runs/bdad0977-aef4-4f0a-9fd5-430a7470f506/final.mp4",
+    "expiresAt": "2026-12-10T14:42:07.918Z"
+  },
+  "finalization": {
+    "cleanup": "passed",
+    "persistence": "passed",
+    "pause": "not-required",
+    "notification": "sent"
+  }
 }

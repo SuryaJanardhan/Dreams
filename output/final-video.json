@@ -1,16 +1,16 @@
 {
-  "path": "/home/surya/Desktop/Dreams/.automation-runs/70fda586-b146-41bc-8a07-d754e32cb4f2/final.mp4",
-  "duration": 47.933333,
+  "path": "/home/surya/Desktop/Dreams/.automation-runs/bdad0977-aef4-4f0a-9fd5-430a7470f506/final.mp4",
+  "duration": 47.683333,
   "width": 1080,
   "height": 1920,
   "fps": 60,
-  "grade": 92,
+  "grade": 96,
   "checks": {
-    "sampledStates": 17,
-    "changingScenes": 7,
-    "integratedLufs": -17.02,
-    "truePeakDb": -2.29,
-    "loudnessRange": 1.1
+    "sampledStates": 12,
+    "changingScenes": 11,
+    "integratedLufs": -16.41,
+    "truePeakDb": -2.68,
+    "loudnessRange": 2
   },
   "fixtureMetadata": {
     "voiceSource": "fixture-voice",

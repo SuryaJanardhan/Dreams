@@ -1,0 +1,11 @@
+{
+  "desktop-notify": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node -e 'const fs=require(\"fs\"),{execFileSync}=require(\"child_process\");const d=JSON.parse(fs.readFileSync(0,\"utf8\")||\"{}\");const msg=d.error?\"Error: \"+d.error.slice(0,80):(d.terminationReason===\"NO_TOOL_CALL\"?\"Response ready\":(\"Stopped: \"+(d.terminationReason||\"done\")));try{execFileSync(\"notify-send\",[\"-a\",\"Antigravity\",\"Antigravity\",msg],{stdio:\"ignore\"})}catch{};process.stdout.write(\"{}\\n\");'",
+        "timeout": 5
+      }
+    ]
+  }
+}

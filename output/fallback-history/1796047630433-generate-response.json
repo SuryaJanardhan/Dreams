@@ -1,0 +1,348 @@
+{
+  "version": 2,
+  "world": [
+    {
+      "id": "user-client",
+      "kind": "client",
+      "label": "Rahul",
+      "semantic": "active",
+      "box": {
+        "x": 60,
+        "y": 130,
+        "width": 350,
+        "height": 220
+      }
+    },
+    {
+      "id": "auth-service",
+      "kind": "server",
+      "label": "Auth System",
+      "semantic": "structure",
+      "box": {
+        "x": 470,
+        "y": 130,
+        "width": 350,
+        "height": 220
+      }
+    },
+    {
+      "id": "session-db",
+      "kind": "database",
+      "label": "Session Store",
+      "semantic": "structure",
+      "box": {
+        "x": 240,
+        "y": 470,
+        "width": 400,
+        "height": 220
+      },
+      "detail": "Memory / Redis"
+    },
+    {
+      "id": "jwt-token",
+      "kind": "token",
+      "label": "JWT",
+      "semantic": "active",
+      "box": {
+        "x": 240,
+        "y": 560,
+        "width": 400,
+        "height": 210
+      },
+      "detail": "Header.Payload.Signature"
+    },
+    {
+      "id": "api-gateway",
+      "kind": "api",
+      "label": "API Gateway",
+      "semantic": "structure",
+      "box": {
+        "x": 470,
+        "y": 160,
+        "width": 350,
+        "height": 220
+      }
+    },
+    {
+      "id": "server-cluster",
+      "kind": "server-cluster",
+      "label": "Scale Cluster",
+      "semantic": "structure",
+      "box": {
+        "x": 70,
+        "y": 210,
+        "width": 350,
+        "height": 250
+      }
+    },
+    {
+      "id": "signing-key",
+      "kind": "lock",
+      "label": "Secret Key",
+      "semantic": "structure",
+      "box": {
+        "x": 460,
+        "y": 210,
+        "width": 350,
+        "height": 250
+      }
+    },
+    {
+      "id": "comparison-table",
+      "kind": "table",
+      "label": "Final Decision",
+      "semantic": "structure",
+      "box": {
+        "x": 70,
+        "y": 220,
+        "width": 750,
+        "height": 455
+      },
+      "rows": [
+        [
+          "Feature",
+          "Sessions",
+          "JWT"
+        ],
+        [
+          "State",
+          "Server-side",
+          "Client-side"
+        ],
+        [
+          "Scaling",
+          "Complex",
+          "Easy"
+        ],
+        [
+          "Security",
+          "Higher",
+          "Trade-off"
+        ]
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "id": "rev-1",
+      "beatId": "beat-1",
+      "action": "reveal",
+      "objectIds": [
+        "user-client",
+        "auth-service"
+      ],
+      "anchor": "Both sessions and JSON Web Tokens,",
+      "motion": "soft-enter"
+    },
+    {
+      "id": "xfer-2",
+      "beatId": "beat-1",
+      "action": "transfer",
+      "objectIds": [
+        "user-client",
+        "auth-service"
+      ],
+      "anchor": "Imagine Rahul logs into an",
+      "motion": "travel-path"
+    },
+    {
+      "id": "rev-3",
+      "beatId": "beat-2",
+      "action": "reveal",
+      "objectIds": [
+        "session-db"
+      ],
+      "anchor": "With server-side sessions, the server creates",
+      "motion": "soft-enter"
+    },
+    {
+      "id": "xfer-4",
+      "beatId": "beat-2",
+      "action": "transfer",
+      "objectIds": [
+        "auth-service",
+        "session-db"
+      ],
+      "anchor": "With server-side sessions, the server",
+      "motion": "travel-path"
+    },
+    {
+      "id": "evict-5",
+      "beatId": "beat-2",
+      "action": "remove",
+      "objectIds": [
+        "auth-service"
+      ],
+      "anchor": "If the app scales and",
+      "motion": "soft-exit"
+    },
+    {
+      "id": "act-6",
+      "beatId": "beat-2",
+      "action": "fail",
+      "objectIds": [
+        "session-db"
+      ],
+      "anchor": "If the app scales and",
+      "motion": "state-change"
+    },
+    {
+      "id": "sw-clear-7",
+      "beatId": "beat-3",
+      "action": "remove",
+      "objectIds": [
+        "session-db"
+      ],
+      "anchor": "Now, with JSON Web Tokens, the",
+      "motion": "soft-exit"
+    },
+    {
+      "id": "rev-8",
+      "beatId": "beat-3",
+      "action": "reveal",
+      "objectIds": [
+        "jwt-token",
+        "auth-service"
+      ],
+      "anchor": "Now, with JSON Web Tokens,",
+      "motion": "soft-enter"
+    },
+    {
+      "id": "evict-9",
+      "beatId": "beat-3",
+      "action": "remove",
+      "objectIds": [
+        "auth-service"
+      ],
+      "anchor": "He carries this token to",
+      "motion": "soft-exit"
+    },
+    {
+      "id": "rev-10",
+      "beatId": "beat-3",
+      "action": "reveal",
+      "objectIds": [
+        "api-gateway"
+      ],
+      "anchor": "He carries this token to",
+      "motion": "soft-enter"
+    },
+    {
+      "id": "xfer-11",
+      "beatId": "beat-3",
+      "action": "transfer",
+      "objectIds": [
+        "user-client",
+        "api-gateway"
+      ],
+      "anchor": "He carries this token to",
+      "motion": "travel-path"
+    },
+    {
+      "id": "evict-12",
+      "beatId": "beat-3",
+      "action": "remove",
+      "objectIds": [
+        "user-client"
+      ],
+      "anchor": "The server just validates the",
+      "motion": "soft-exit"
+    },
+    {
+      "id": "evict-13",
+      "beatId": "beat-3",
+      "action": "remove",
+      "objectIds": [
+        "api-gateway"
+      ],
+      "anchor": "The server just validates the",
+      "motion": "soft-exit"
+    },
+    {
+      "id": "rev-14",
+      "beatId": "beat-3",
+      "action": "reveal",
+      "objectIds": [
+        "server-cluster",
+        "signing-key"
+      ],
+      "anchor": "The server just validates the",
+      "motion": "soft-enter"
+    },
+    {
+      "id": "act-15",
+      "beatId": "beat-3",
+      "action": "succeed",
+      "objectIds": [
+        "server-cluster"
+      ],
+      "anchor": "The server just validates the",
+      "motion": "state-change"
+    },
+    {
+      "id": "act-16",
+      "beatId": "beat-4",
+      "action": "focus",
+      "objectIds": [
+        "signing-key"
+      ],
+      "anchor": "But there is a catch. If",
+      "motion": "focus"
+    },
+    {
+      "id": "evict-17",
+      "beatId": "beat-4",
+      "action": "remove",
+      "objectIds": [
+        "signing-key"
+      ],
+      "anchor": "If Rahul's token is stolen,",
+      "motion": "soft-exit"
+    },
+    {
+      "id": "act-18",
+      "beatId": "beat-4",
+      "action": "fail",
+      "objectIds": [
+        "server-cluster"
+      ],
+      "anchor": "If Rahul's token is stolen,",
+      "motion": "state-change"
+    },
+    {
+      "id": "sw-clear-19",
+      "beatId": "beat-4",
+      "action": "remove",
+      "objectIds": [
+        "jwt-token",
+        "server-cluster"
+      ],
+      "anchor": "So, use sessions for high",
+      "motion": "soft-exit"
+    },
+    {
+      "id": "rev-20",
+      "beatId": "beat-4",
+      "action": "reveal",
+      "objectIds": [
+        "comparison-table"
+      ],
+      "anchor": "So, use sessions for high",
+      "motion": "soft-enter"
+    }
+  ],
+  "camera": [
+    {
+      "id": "cam-wide-end",
+      "beatId": "beat-4",
+      "action": "return-wide",
+      "objectIds": [
+        "jwt-token"
+      ],
+      "anchor": "But there is a catch.",
+      "zoom": 1
+    }
+  ],
+  "assetIntents": [],
+  "proposedPrimitives": []
+}
