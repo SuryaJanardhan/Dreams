@@ -4,10 +4,12 @@ import { CloudflareAI } from "../ai/cloudflare.js";
 import { loadConfig } from "../operations/config.js";
 import { Http } from "../operations/http.js";
 import { Sheets } from "../sheets/index.js";
+import { createNotifier } from "../operations/email.js";
 import {
   fetchGitHubTrendingRepos,
   fetchHackerNewsTrending,
   selectAndValidateTrendingTopic,
+  selectTopTrendingTopics,
 } from "./index.js";
 
 async function writeOutput(row: number | null) {
@@ -54,6 +56,26 @@ export async function runTrendingSeed() {
     },
     http,
   );
+  if (process.env.TRENDING_PICKER_GATE === "true") {
+    const topics = await selectTopTrendingTopics(candidates, existing, ai, 3);
+    const baseReviewUrl =
+      process.env.REVIEW_PAGE_URL ||
+      "https://suryajanardhan.github.io/Dreams/review.html";
+    const encoded = Buffer.from(JSON.stringify(topics), "utf8").toString("base64url");
+    const reviewUrl = `${baseReviewUrl}#mode=topic-picker&topics=${encoded}`;
+    const notifier = createNotifier(process.env, config.secrets);
+    await notifier.topicPicker(topics, reviewUrl);
+    console.log(
+      JSON.stringify({
+        pickerSent: true,
+        count: topics.length,
+        ideas: topics.map((t) => t.idea),
+      }),
+    );
+    await writeOutput(null);
+    return;
+  }
+
   const validated = await selectAndValidateTrendingTopic(candidates, existing, ai);
   const row = await sheets.appendTaskRow(validated);
   console.log(

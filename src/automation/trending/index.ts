@@ -242,3 +242,72 @@ Return JSON:
     validationReason: selection.validationReason.trim(),
   };
 }
+
+const aiMultiSelectionSchema = z.object({
+  selections: z.array(aiSelectionSchema).min(1).max(5),
+});
+
+export async function selectTopTrendingTopics(
+  candidates: readonly TrendingCandidate[],
+  existingIdeas: readonly string[],
+  generator: StructuredGenerator,
+  count = 3,
+): Promise<ValidatedTrendingTopic[]> {
+  const pool = filterTrendingCandidates(candidates, existingIdeas).slice(0, 15);
+  if (pool.length === 0) {
+    throw new Error("No eligible non-duplicate trending tech candidates found");
+  }
+
+  const { selections } = await generator.generate(
+    `Pick the TOP ${count} DISTINCT new-to-market, high-buzz engineering topics from the live trending items below for a 60-second technical architecture reel.
+Rules:
+1. Each must be a real new GitHub repo, framework, runtime, protocol, AI infrastructure tool, or major engineering release that developers and tech influencers are actively talking about right now.
+2. NEVER pick basic/intro topics (HTML/CSS, simple CRUD, todo apps, curated lists, generic career advice, or non-technical news).
+3. "idea" must be a sharp hook title (e.g. "How <Repo/Tool> works under the hood" or "Why everyone is talking about <Tech>").
+4. "selectedUrl" MUST be an exact, unique URL from the candidate list below.
+5. Set "isSubstantiveNewTech" to true ONLY if the selected item has genuine architectural depth.
+
+Candidates:
+${JSON.stringify(pool)}
+
+Return JSON:
+{
+  "selections": [
+    {
+      "selectedUrl": "exact url from candidates",
+      "idea": "concise engaging reel title",
+      "description": "architectural mechanism, tradeoff, and why it is trending",
+      "audience": "Backend, AI, and systems engineers",
+      "type": "question" | "comparison" | "scenario",
+      "validationReason": "why this is trending and technically substantive",
+      "isSubstantiveNewTech": true
+    }
+  ]
+}`,
+    aiMultiSelectionSchema,
+  );
+
+  const seenUrls = new Set<string>();
+  const results: ValidatedTrendingTopic[] = [];
+  for (const selection of selections) {
+    if (!selection.isSubstantiveNewTech) continue;
+    const matched = pool.find((c) => c.url === selection.selectedUrl);
+    if (!matched || seenUrls.has(matched.url)) continue;
+    if (isDuplicateIdea(selection.idea, existingIdeas)) continue;
+    seenUrls.add(matched.url);
+    results.push({
+      idea: selection.idea.trim(),
+      description: selection.description.trim(),
+      audience: selection.audience.trim(),
+      type: selection.type,
+      sourceUrls: [matched.url],
+      validationReason: selection.validationReason.trim(),
+    });
+    if (results.length >= count) break;
+  }
+
+  if (results.length === 0) {
+    throw new Error("No substantive non-duplicate trending topics passed validation");
+  }
+  return results;
+}

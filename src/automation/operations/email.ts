@@ -164,5 +164,62 @@ export function createNotifier(
         "Dreams: setup/control failure",
         `No new production should proceed. ${message(error)}\nInspect Actions logs and AutomationControl before re-enabling processing.`,
       ),
+    async topicPicker(
+      topics: readonly {
+        idea: string;
+        description: string;
+        sourceUrls: readonly string[];
+        validationReason: string;
+      }[],
+      reviewUrl: string,
+    ) {
+      const escape = (value: string) =>
+        value
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      const text = [
+        "Pick today's trending topic (top 3 candidates):",
+        ...topics.map(
+          (t, i) =>
+            `${i + 1}. ${t.idea}\n   ${t.description}\n   Why: ${t.validationReason}\n   Source: ${t.sourceUrls.join(", ")}`,
+        ),
+        `Choose one here: ${reviewUrl}`,
+      ].join("\n\n");
+      const itemsHtml = topics
+        .map(
+          (t, i) =>
+            `<li style="margin-bottom:14px"><strong>${i + 1}. ${escape(t.idea)}</strong><br/><span>${escape(t.description)}</span><br/><small style="color:#555">${escape(t.validationReason)}</small><br/><small>${t.sourceUrls.map((u) => `<a href="${escape(u)}">${escape(u)}</a>`).join(" ")}</small></li>`,
+        )
+        .join("");
+      await send(
+        `Dreams: Pick today's trending topic (${topics.length} options)`,
+        text,
+        `<div style="font-family:Arial,sans-serif;color:#151515;max-width:640px"><h2>Pick today's trending topic</h2><ol style="padding-left:18px">${itemsHtml}</ol><p><a href="${escape(reviewUrl)}" style="display:inline-block;padding:12px 18px;background:#2878d0;color:#fff;text-decoration:none;border-radius:8px;font-weight:700">Pick 1 of ${topics.length} Topics</a></p></div>`,
+      );
+    },
+    async preRenderReview(
+      idea: string,
+      narration: string,
+      reviewUrl: string,
+    ) {
+      const escape = (value: string) =>
+        value
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      const text = [
+        `Pre-render review (Script + Voice): ${idea}`,
+        `Script:\n${narration}`,
+        `Approve, Retry Script & Voice, or Reject: ${reviewUrl}`,
+      ].join("\n\n");
+      await send(
+        `Dreams: Pre-render review — ${idea.slice(0, 70)}`,
+        text,
+        `<div style="font-family:Arial,sans-serif;color:#151515;max-width:640px"><h2>Pre-render review: ${escape(idea)}</h2><pre style="white-space:pre-wrap;background:#f7f7f4;padding:12px;border-radius:8px">${escape(narration)}</pre><p><a href="${escape(reviewUrl)}" style="display:inline-block;padding:12px 18px;background:#3f8f62;color:#fff;text-decoration:none;border-radius:8px;font-weight:700">Review Script &amp; Voice</a></p></div>`,
+      );
+    },
   };
 }

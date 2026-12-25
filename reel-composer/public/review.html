@@ -77,8 +77,12 @@
         <h1 id="title">Loading secure review...</h1>
         <p id="message">Checking this single-use link.</p>
         <video id="preview" controls preload="metadata" hidden></video>
+        <audio id="audioPreview" controls preload="metadata" style="width:100%;margin:16px 0" hidden></audio>
+        <pre id="scriptPreview" style="white-space:pre-wrap;background:#f7f7f4;padding:14px;border-radius:8px;font-size:14px" hidden></pre>
+        <div id="pickerList" style="display:flex;flex-direction:column;gap:12px;margin:16px 0" hidden></div>
         <div id="decision" class="actions" hidden>
           <button id="approve" class="button approve" type="button">Approve publishing</button>
+          <button id="retry" class="button" style="background:#2878d0" type="button" hidden>Retry Script &amp; Voice</button>
           <button id="reject" class="button reject" type="button">Reject</button>
         </div>
         <p id="expires" class="muted"></p>
@@ -89,6 +93,8 @@
         const fragment = new URLSearchParams(location.hash.slice(1));
         const token = fragment.get("token") || "";
         const intent = fragment.get("intent") || "";
+        const mode = fragment.get("mode") || "";
+        const topicsParam = fragment.get("topics") || "";
         const api =
           fragment.get("api") ||
           "https://mojutzszgutoyhamptjp.supabase.co/functions/v1/review-approval";
@@ -97,10 +103,54 @@
         const title = document.getElementById("title");
         const message = document.getElementById("message");
         const video = document.getElementById("preview");
+        const audioPreview = document.getElementById("audioPreview");
+        const scriptPreview = document.getElementById("scriptPreview");
+        const pickerList = document.getElementById("pickerList");
         const decision = document.getElementById("decision");
         const approve = document.getElementById("approve");
+        const retry = document.getElementById("retry");
         const reject = document.getElementById("reject");
         const expires = document.getElementById("expires");
+
+        if (mode === "topic-picker" && topicsParam) {
+          try {
+            const b64 = topicsParam.replace(/-/g, "+").replace(/_/g, "/");
+            const topics = JSON.parse(atob(b64));
+            title.textContent = "Pick today's trending topic";
+            message.textContent = "Select 1 of the top 3 topics below to queue as the next video.";
+            pickerList.hidden = false;
+            topics.forEach((topic, idx) => {
+              const btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "button";
+              btn.style.cssText = "background:#fff;color:#151515;border:1px solid #ccc;text-align:left;padding:14px";
+              btn.innerHTML = `<strong>${idx + 1}. ${topic.idea}</strong><br><small style="font-weight:400;color:#444">${topic.description}</small>`;
+              btn.addEventListener("click", async () => {
+                pickerList.querySelectorAll("button").forEach((b) => (b.disabled = true));
+                message.textContent = "Queueing selected topic...";
+                try {
+                  const body = new FormData();
+                  body.set("action", "pick_topic");
+                  body.set("topic", JSON.stringify(topic));
+                  const res = await fetch(api, { method: "POST", body, credentials: "omit" });
+                  const data = await res.json();
+                  if (!res.ok) throw new Error(data.error || "Failed to queue topic");
+                  pickerList.hidden = true;
+                  title.textContent = "Topic queued";
+                  message.textContent = data.message || `Queued: ${topic.idea}`;
+                } catch (err) {
+                  pickerList.querySelectorAll("button").forEach((b) => (b.disabled = false));
+                  message.textContent = err.message || "Could not queue topic.";
+                }
+              });
+              pickerList.appendChild(btn);
+            });
+          } catch {
+            title.textContent = "Topic picker unavailable";
+            message.textContent = "Invalid topic payload.";
+          }
+          return;
+        }
 
         if (!token) {
           title.textContent = "Review unavailable";
@@ -117,12 +167,31 @@
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || "Review unavailable");
             title.textContent = data.idea;
-            message.textContent = "No platform has received this video yet.";
-            video.src = data.previewUrl;
-            video.hidden = false;
-            approve.textContent =
-              intent === "approve" ? "Confirm approval" : "Approve publishing";
-            reject.textContent = intent === "reject" ? "Confirm rejection" : "Reject";
+            if (data.kind === "pre_render" || mode === "pre-render") {
+              message.textContent = "Review the generated script and voiceover before rendering.";
+              if (data.previewUrl) {
+                audioPreview.src = data.previewUrl;
+                audioPreview.hidden = false;
+              }
+              if (data.narration) {
+                scriptPreview.textContent = data.narration;
+                scriptPreview.hidden = false;
+              }
+              approve.textContent = "Approve & Render";
+              retry.hidden = false;
+              reject.textContent = "Reject";
+            } else if (data.kind === "retry_platform" || mode === "retry-platform") {
+              message.textContent = "Retry failed platform(s): " + (data.failedPlatforms || []).join(", ");
+              approve.textContent = "Retry Failed Platforms";
+              reject.hidden = true;
+            } else {
+              message.textContent = "No platform has received this video yet.";
+              video.src = data.previewUrl;
+              video.hidden = false;
+              approve.textContent =
+                intent === "approve" ? "Confirm approval" : "Approve publishing";
+              reject.textContent = intent === "reject" ? "Confirm rejection" : "Reject";
+            }
             decision.hidden = false;
             expires.textContent = "Single-use review expires " + data.expiresAt + ".";
           })
@@ -133,9 +202,14 @@
 
         async function submitDecision(action) {
           approve.disabled = true;
+          retry.disabled = true;
           reject.disabled = true;
           message.textContent =
-            action === "approve" ? "Confirming approval..." : "Recording rejection...";
+            action === "approve"
+              ? "Confirming approval..."
+              : action === "retry"
+                ? "Requesting script & voiceover retry..."
+                : "Recording rejection...";
           try {
             const body = new FormData();
             body.set("action", action);
@@ -152,16 +226,22 @@
             }
             decision.hidden = true;
             title.textContent =
-              action === "approve" ? "Publishing approved" : "Video rejected";
+              action === "approve"
+                ? "Approved"
+                : action === "retry"
+                  ? "Retry queued"
+                  : "Rejected";
             message.textContent = data.message || "Decision recorded.";
           } catch (error) {
             approve.disabled = false;
+            retry.disabled = false;
             reject.disabled = false;
             message.textContent = error.message || "Could not submit decision.";
           }
         }
 
         approve.addEventListener("click", () => submitDecision("approve"));
+        retry.addEventListener("click", () => submitDecision("retry"));
         reject.addEventListener("click", () => submitDecision("reject"));
       })();
     </script>
