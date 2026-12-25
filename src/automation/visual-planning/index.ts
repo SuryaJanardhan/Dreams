@@ -375,6 +375,31 @@ export function normalizeGeneratedVisualPlan(value: unknown): unknown {
   if (Array.isArray(root.assetIntents)) {
     root.assetIntents = root.assetIntents.slice(0, 2);
   }
+  const normalizedIntentIds = new Set(
+    Array.isArray(root.assetIntents)
+      ? root.assetIntents
+          .map((item) =>
+            item && typeof item === "object" && !Array.isArray(item)
+              ? (item as Record<string, unknown>).id
+              : undefined,
+          )
+          .filter((id): id is string => typeof id === "string" && id.length > 0)
+      : [],
+  );
+  if (Array.isArray(root.world)) {
+    root.world = root.world.map((item) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+      const obj = { ...(item as Record<string, unknown>) };
+      if (
+        obj.kind === "image" &&
+        (typeof obj.assetId !== "string" || !normalizedIntentIds.has(obj.assetId))
+      ) {
+        obj.kind = "card";
+        delete obj.assetId;
+      }
+      return obj;
+    });
+  }
   if (Array.isArray(root.proposedPrimitives)) {
     root.proposedPrimitives = root.proposedPrimitives
       .slice(0, 2)
