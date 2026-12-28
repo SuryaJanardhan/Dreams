@@ -155,7 +155,12 @@ export async function runApprovalDecision(
       finishStatus = "failed";
     }
   }
-  if (progress.status !== "Completed" || finishStatus === "failed")
+  const onlyYoutubeFailed =
+    progress.status === "Partial" &&
+    progress.publications.every(
+      (result) => result.platform === "youtube" || result.state === "Published",
+    );
+  if ((progress.status !== "Completed" || finishStatus === "failed") && !onlyYoutubeFailed)
     await deps.pause(progress.remarks);
   await deps.save(progress);
   let notification = "sent";
