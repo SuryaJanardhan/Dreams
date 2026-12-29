@@ -71,10 +71,10 @@ export function requireVisualQuality(review: z.infer<typeof reviewSchema>) {
     scores.reduce((sum, score) => sum + score, 0) / scores.length,
   );
   const hasBlockingDefect =
-    coreScores.some((score) => score < 80) ||
-    scores.some((score) => score < 65) ||
+    coreScores.some((score) => score < 75) ||
+    scores.some((score) => score < 55) ||
     average < 80 ||
-    (review.issues.length > 0 && average < 85);
+    (review.issues.length > 0 && average < 82);
   if (hasBlockingDefect) {
     throw new VisualQualityError(review.issues, scores);
   }

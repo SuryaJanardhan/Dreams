@@ -185,7 +185,11 @@ export function compileStoryboardToVisualPlan(
       }
     }
 
-    const slots = ARCHETYPE_SLOTS[entry.archetype] ?? ARCHETYPE_SLOTS["flow-transfer"];
+    const resolvedArchetype =
+      entry.archetype === "payoff-table" && content.type !== "comparison"
+        ? "flow-transfer"
+        : entry.archetype;
+    const slots = ARCHETYPE_SLOTS[resolvedArchetype] ?? ARCHETYPE_SLOTS["flow-transfer"];
     const newRevealIds: string[] = [];
 
     const overlapsActive = (candidate: VisualBox) => {
