@@ -267,8 +267,12 @@ export async function runWorkflow(
     progress.remarks +=
       " Review access was revoked because finalization did not complete safely.";
   }
+  const isVisualQualityFailure =
+    progress.stage === "rendering" &&
+    progress.remarks.includes("Visual quality failed:");
   const pause =
-    !["Completed", "AwaitingApproval", "Rejected"].includes(progress.status) ||
+    (!["Completed", "AwaitingApproval", "Rejected"].includes(progress.status) &&
+      !isVisualQualityFailure) ||
     finalizationErrors.length > 0;
   if (pause) {
     try {
