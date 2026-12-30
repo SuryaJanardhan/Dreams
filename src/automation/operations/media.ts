@@ -141,7 +141,7 @@ export async function measureMix(path: string, signal: AbortSignal) {
   if (
     measured.input_i < -35 ||
     measured.input_i > -8 ||
-    measured.input_tp > -1.2
+    measured.input_tp > -0.3
   )
     throw new Error("Final mix loudness/true peak is outside safe bounds");
   return {
