@@ -61,7 +61,7 @@ export async function synthesizeGeminiFlashAudio(
   const voiceName = process.env.GEMINI_TTS_VOICE || "Orus";
   const model = process.env.GEMINI_TTS_MODEL || "gemini-2.5-flash-preview-tts";
 
-  let response: Response | null = null;
+  let inline: { mimeType: string; data: string } | undefined;
   const errors: string[] = [];
   for (let i = 0; i < apiKeys.length; i++) {
     const apiKey = apiKeys[i]!;
@@ -91,26 +91,29 @@ export async function synthesizeGeminiFlashAudio(
         }),
         signal,
       });
-      if (res.ok) {
-        response = res;
-        break;
+      if (!res.ok) {
+        const body = await res.text().catch(() => "");
+        errors.push(`key#${i + 1} (${res.status}): ${body.slice(0, 180)}`);
+        continue;
       }
-      const body = await res.text().catch(() => "");
-      errors.push(`key#${i + 1} (${res.status}): ${body.slice(0, 180)}`);
+      const parsed = geminiAudioResponseSchema.parse(await res.json());
+      const part = parsed.candidates[0]?.content.parts[0]?.inlineData;
+      if (!part) {
+        errors.push(`key#${i + 1}: Gemini Flash TTS returned no audio data`);
+        continue;
+      }
+      inline = part;
+      break;
     } catch (err) {
       errors.push(`key#${i + 1}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
-  if (!response) {
+  if (!inline) {
     throw new Error(
       `Gemini Flash TTS failed across all ${apiKeys.length} key(s): ${errors.join(" | ")}`,
     );
   }
-
-  const parsed = geminiAudioResponseSchema.parse(await response.json());
-  const inline = parsed.candidates[0]?.content.parts[0]?.inlineData;
-  if (!inline) throw new Error("Gemini Flash TTS returned no audio data");
 
   const rawBuffer = Buffer.from(inline.data, "base64");
   const isPcm = /pcm|audio\/l16/i.test(inline.mimeType);
