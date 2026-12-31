@@ -90,8 +90,12 @@ export async function generateGenerativeScenes(
   content: ContentPlan,
 ): Promise<GenerativeReelPlan> {
   const iconNames = Object.keys(DOT_ICONS).join(", ");
-  const prompt = `Act as a creative visual director designing a crisp Linear/Apple dark-mode vertical reel using generalized interactive UI workflows, multi-step diagrams, and selective Dot-Matrix Particle Morphs.
-Break the narration into 9 to 12 tight, dynamic micro-scenes aligned directly to spoken words. Vary visual modes across consecutive scenes so the flow feels rich and diverse. Do NOT overuse dot_morph (use it at most 2-3 times for dramatic stats/key icon transitions); drive most scenes with flow_pipeline, split_compare, data_plot, document_find, live_editor, interactive_panel, and source_quote. Omit unused fields and NEVER use emojis.
+  const prompt = `Act as a creative visual director designing a crisp light-paper technical explainer vertical reel (#f7f7f4 background, #151515 dark ink outlines, software-blue #2878d0 and signal-yellow #e7c536 accents).
+Break the narration into 9 to 12 tight, dynamic micro-scenes aligned directly to spoken words.
+Visual & continuity rules:
+1. Show what the narrator is explaining VISUALLY (diagrams, real code/payloads, live counters, diffs), not by repeating words.
+2. When consecutive sentences explain the SAME connected flow or mechanism (e.g. next 2 sentences), keep the related visual mode/context so the viewer follows one continuous idea; only switch modes when the concept itself shifts.
+3. Balance the mix by beat: use "live_editor", "document_find", or "data_plot" for concrete code/data/metrics, and "flow_pipeline", "split_compare", or "interactive_panel" for system architecture and tradeoffs. Use "dot_morph" sparingly (at most 2 times). Omit unused fields and NEVER use emojis.
 
 Topic: ${JSON.stringify(task.idea)}
 Beats: ${JSON.stringify(content.beats)}
